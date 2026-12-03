@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useStore } from '../../store'
 import type { FieldRow, Template } from '../../types'
 import { DocumentViewer } from './DocumentViewer'
@@ -59,6 +59,7 @@ export function Studio() {
 
   // Filler state
   const selectedLLM = useStore(s => s.selectedLLM)
+  const language = useStore(s => s.language)
   const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
 
   // Modals & Loaders
@@ -96,12 +97,39 @@ export function Studio() {
   }
 
   // Hook for voice transcription
-  const { sttState, sttStatus, start: startRecording, stop: stopRecording } = useSpeechRecording(transcript => {
-    if (transcript) {
-      setNarrativeText((prev: string) => (prev ? `${prev}\n${transcript}` : transcript))
-      setStatusMessage({ text: 'Voice transcript added to narrative.', type: 'success' })
+  const baseNarrativeRef = useRef('')
+
+  const {
+    sttState,
+    sttStatus,
+    start: startRecordingRaw,
+    stop: stopRecording,
+  } = useSpeechRecording(
+    transcript => {
+      if (transcript) {
+        const clean = transcript.replace(/\s+/g, ' ').trim()
+        const base = baseNarrativeRef.current
+        const combined = base ? `${base}\n${clean}` : clean
+        setNarrativeText(combined)
+        baseNarrativeRef.current = combined
+        setStatusMessage({ text: 'Voice transcript added to narrative.', type: 'success' })
+      }
+    },
+    {
+      onInterim: interim => {
+        if (interim) {
+          const clean = interim.replace(/\s+/g, ' ').trim()
+          const base = baseNarrativeRef.current
+          setNarrativeText(base ? `${base}\n${clean}` : clean)
+        }
+      },
     }
-  })
+  )
+
+  const startRecording = () => {
+    baseNarrativeRef.current = narrativeText.trim()
+    void startRecordingRaw()
+  }
 
   // Surface recorder progress and failures (permission denied, no speech, ...) in the status banner
   useEffect(() => {
@@ -373,6 +401,7 @@ export function Studio() {
         input_text: narrativeText.trim(),
         provider: selectedLLM.provider,
         model: selectedLLM.model,
+        language,
       })
 
       const outPath = typeof res?.output_pdf_path === 'string' ? res.output_pdf_path : ''

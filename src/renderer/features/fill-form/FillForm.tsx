@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useStore } from '../../store'
 import { useSpeechRecording } from './hooks'
 import { fillTemplate } from '../../lib/api'
@@ -12,7 +12,7 @@ import { ConfirmDialog, TrashIcon } from '../../components/ConfirmDialog'
 import { ModelSelector } from '../../components/ModelSelector'
 
 export function FillForm() {
-  const { templates, selectedFillIds, toggleFillSelection, setActiveTab, setPreviewPath, selectedLLM } =
+  const { templates, selectedFillIds, toggleFillSelection, setActiveTab, setPreviewPath, selectedLLM, language } =
     useStore(s => ({
       templates: s.templates,
       selectedFillIds: s.selectedFillIds,
@@ -20,6 +20,7 @@ export function FillForm() {
       setActiveTab: s.setActiveTab,
       setPreviewPath: s.setPreviewPath,
       selectedLLM: s.selectedLLM,
+      language: s.language,
     }))
 
   const del = useDeleteTemplate()
@@ -40,10 +41,39 @@ export function FillForm() {
     setIsWeatherOpen(true)
   }
 
-  const { sttState, sttStatus, start, togglePause, stop } = useSpeechRecording(text => {
-    if (!text) return
-    setInputText(prev => (prev.trim() ? `${prev.trim()} ${text}` : text))
-  })
+  const baseTextRef = useRef('')
+
+  const {
+    sttState,
+    sttStatus,
+    start,
+    togglePause,
+    stop,
+  } = useSpeechRecording(
+    text => {
+      if (!text) return
+      const clean = text.replace(/\s+/g, ' ').trim()
+      const base = baseTextRef.current
+      const combined = base ? `${base} ${clean}` : clean
+      const normalized = combined.replace(/\s+/g, ' ').trim()
+      setInputText(normalized)
+      baseTextRef.current = normalized
+    },
+    {
+      onInterim: interim => {
+        if (!interim) return
+        const clean = interim.replace(/\s+/g, ' ').trim()
+        const base = baseTextRef.current
+        const combined = base ? `${base} ${clean}` : clean
+        setInputText(combined.replace(/\s+/g, ' ').trim())
+      },
+    }
+  )
+
+  const handleStartRecording = () => {
+    baseTextRef.current = inputText.replace(/\s+/g, ' ').trim()
+    void start()
+  }
 
   const count = selectedFillIds.length
 
@@ -83,6 +113,7 @@ export function FillForm() {
           input_text: finalInputText,
           provider: selectedLLM.provider,
           model: selectedLLM.model,
+          language,
         })
         results.push(result)
       } catch (e: unknown) {
@@ -134,7 +165,7 @@ export function FillForm() {
             type="button"
             className="secondary-btn stt-btn"
             disabled={isRecording || isPaused || isTranscribing}
-            onClick={start}
+            onClick={handleStartRecording}
           >
             <span className="stt-dot" aria-hidden="true" />
             Record

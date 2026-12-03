@@ -8,7 +8,7 @@ import {
   FileChartColumn,
 } from 'lucide-react'
 import { useStore, selectHasUnsavedWork } from './store'
-import { waitForBackend, fetchTemplates, fetchBackendStatus } from './lib/api'
+import { waitForBackend, fetchTemplates, fetchBackendStatus, fetchLLMModels } from './lib/api'
 import type { BackendStatus } from './lib/api'
 import { Studio } from './features/studio/Studio'
 import { TemplatesList } from './features/templates-list/TemplatesList'
@@ -18,6 +18,7 @@ import { Reports } from './features/reports/Reports'
 import { PdfPreviewer } from './components/PdfPreviewer'
 import { Settings } from './features/settings/Settings'
 import { cn } from './lib/utils'
+import { useTranslation } from './lib/i18n'
 
 const NAV_ITEMS = [
   { id: 'studio', label: 'Studio & Workspace', icon: Layers },
@@ -25,9 +26,10 @@ const NAV_ITEMS = [
   { id: 'submissions', label: 'Submissions & Analytics', icon: History },
   { id: 'reports', label: 'Reports', icon: FileChartColumn },
   { id: 'settings', label: 'Settings', icon: Settings2 },
-]
+] as const
 
 export function App() {
+  const { t } = useTranslation()
   const {
     activeTab,
     setActiveTab,
@@ -71,6 +73,18 @@ export function App() {
       const { templates: loaded, activeTemplateId, setActiveTemplateId } = useStore.getState()
       if (activeTemplateId === null && loaded[0]) setActiveTemplateId(loaded[0].id)
       setReady(true)
+
+      // Onboarding: check if default desktop model (qwen2.5:3b) is provisioned
+      try {
+        const catalog = await fetchLLMModels()
+        const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
+        const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
+        if (!hasQwen) {
+          void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
+        }
+      } catch {
+        // Backend or Ollama offline; onboarding can proceed later via Settings
+      }
     })
   }, [])
 
@@ -117,7 +131,7 @@ export function App() {
           </div>
           <span className="text-sm font-bold tracking-tight text-zinc-900">FireForm</span>
           <span className="text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
-            v1.1.0
+            v1.1.2
           </span>
         </div>
 
@@ -126,6 +140,7 @@ export function App() {
           {NAV_ITEMS.map(item => {
             const Icon = item.icon
             const isActive = activeTab === item.id || (item.id === 'studio' && activeTab === 'fillForm')
+            const navLabel = t.nav[item.id as keyof typeof t.nav] || item.label
             return (
               <button
                 key={item.id}
@@ -139,7 +154,7 @@ export function App() {
                 )}
               >
                 <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
-                {item.label}
+                {navLabel}
               </button>
             )
           })}
@@ -165,12 +180,12 @@ export function App() {
               )}
             />
             <span>
-              {backend.status === 'connected' ? 'Connected' : backend.status === 'degraded' ? 'Degraded' : 'Disconnected'}
+              {backend.status === 'connected' ? t.nav.connected : backend.status === 'degraded' ? t.nav.degraded : t.nav.disconnected}
             </span>
           </div>
 
           <div className="text-[11px] font-mono text-zinc-400">
-            <span>{templates.length} {templates.length === 1 ? 'template' : 'templates'}</span>
+            <span>{templates.length} {templates.length === 1 ? t.nav.template : t.nav.templates}</span>
           </div>
         </div>
       </header>
