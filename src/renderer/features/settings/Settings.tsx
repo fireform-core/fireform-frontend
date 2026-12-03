@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Sparkles, Trash2, User } from 'lucide-react'
-import { LegalSection } from './LegalSection'
+import { LegalModal } from './LegalSection'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
 import {
@@ -78,9 +78,11 @@ export function Settings() {
   const setLanguage = useStore(state => state.setLanguage)
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
+  const [legalOpen, setLegalOpen] = useState(false)
   const [initialProvider, setInitialProvider] = useState<LLMProviderName>('ollama')
   const [catalogError, setCatalogError] = useState('')
   const manageProvidersRef = useRef<HTMLButtonElement>(null)
+  const legalButtonRef = useRef<HTMLButtonElement>(null)
   const modalOpenerRef = useRef<HTMLElement | null>(null)
 
   const [profile, setProfile] = useState<ProfileState>({
@@ -149,6 +151,11 @@ export function Settings() {
   function closeProviders() {
     setProvidersOpen(false)
     requestAnimationFrame(() => modalOpenerRef.current?.focus())
+  }
+
+  function closeLegal() {
+    setLegalOpen(false)
+    requestAnimationFrame(() => legalButtonRef.current?.focus())
   }
 
   const handleAddCustomField = () => {
@@ -463,12 +470,31 @@ export function Settings() {
         </div>
 
         <div>
-          <SectionHeader icon={Scale} title="Legal" />
-          <LegalSection />
+          <SectionHeader icon={Scale} title={t.settings.legalSection} />
+          <div className="bg-white border border-zinc-200 rounded-xl px-5">
+            <SettingRow
+              label={t.settings.legalInfo}
+              description={t.settings.legalInfoDesc}
+            >
+              <div className="flex justify-end">
+                <Button
+                  ref={legalButtonRef}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLegalOpen(true)}
+                >
+                  {t.settings.viewLegal}
+                </Button>
+              </div>
+            </SettingRow>
+          </div>
         </div>
       </div>
       {providersOpen && (
         <ProviderConfigModal initialProvider={initialProvider} onClose={closeProviders} />
+      )}
+      {legalOpen && (
+        <LegalModal onClose={closeLegal} />
       )}
     </div>
   )

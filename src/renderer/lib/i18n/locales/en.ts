@@ -47,6 +47,10 @@ export const en = {
     fillAnimationsDesc: 'Fade and glow transition when a filled PDF appears in Studio. Turn off for an instant result.',
     on: 'On',
     off: 'Off',
+    legalSection: 'Legal',
+    legalInfo: 'Legal & Licenses',
+    legalInfoDesc: 'MIT License, contributors, third-party dependencies, and code of conduct.',
+    viewLegal: 'View legal notice',
   },
   studio: {
     templateBuilder: 'Template Builder',

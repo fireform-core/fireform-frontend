@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
+import { Scale } from 'lucide-react'
+import { Button } from '../../components/ui/button'
 
 // Repository URL confirmed by maintainers (from package.json "repository" field).
 const REPO_URL = 'https://github.com/fireform-core/fireform-frontend'
@@ -79,16 +81,9 @@ function LegalBlock({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function LegalSection() {
+function LegalContent() {
   return (
-    <section aria-labelledby="legal-section-heading">
-      {/* Hidden heading for screen-reader landmark navigation.
-          The visible section heading is rendered by SectionHeader in Settings.tsx. */}
-      <div id="legal-section-heading" className="sr-only">
-        Legal
-      </div>
-
-      <div className="bg-white border border-zinc-200 rounded-xl px-5 py-5 shadow-sm space-y-0">
+    <div className="space-y-0">
 
         {/* ── Ownership & Licensing ─────────────────────────────────── */}
         <LegalBlock>
@@ -248,6 +243,77 @@ export function LegalSection() {
           </p>
         </LegalBlock>
 
+    </div>
+  )
+}
+
+export function LegalModal({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+    return () => {
+      if (dialog.open) dialog.close()
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="legal-modal-title"
+      className="m-auto h-[min(86vh,720px)] w-[min(720px,calc(100vw-32px))] max-w-none overflow-hidden rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/50"
+      onCancel={event => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600">
+              <Scale className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 id="legal-modal-title" className="text-base font-semibold">
+                Legal &amp; Licensing
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Ownership, third-party licenses, governance, and community guidelines.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            autoFocus
+            aria-label="Close legal information"
+          >
+            Close
+          </Button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <LegalContent />
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+export function LegalSection() {
+  return (
+    <section aria-labelledby="legal-section-heading">
+      <div id="legal-section-heading" className="sr-only">
+        Legal
+      </div>
+      <div className="bg-white border border-zinc-200 rounded-xl px-5 py-5 shadow-sm">
+        <LegalContent />
       </div>
     </section>
   )

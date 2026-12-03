@@ -49,6 +49,10 @@ export const es: Translations = {
     fillAnimationsDesc: 'Transición de desvanecimiento y brillo al aparecer un PDF completado. Desactívela para resultados instantáneos.',
     on: 'Activado',
     off: 'Desactivado',
+    legalSection: 'Legal',
+    legalInfo: 'Información legal y licencias',
+    legalInfoDesc: 'Licencia MIT, colaboradores, dependencias de terceros y código de conducta.',
+    viewLegal: 'Ver aviso legal',
   },
   studio: {
     templateBuilder: 'Constructor de Plantillas',
