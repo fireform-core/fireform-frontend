@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useStore } from '../../store'
-import type { FieldRow, Template } from '../../types'
+import type { FieldRow, Template, SimilarIncidentResult } from '../../types'
 import { DocumentViewer } from './DocumentViewer'
 import { StudioSidebar } from './StudioSidebar'
 import { useFieldRows } from '../template-builder/hooks'
@@ -11,8 +11,8 @@ import {
   updateTemplate,
   makeFillable,
   fetchTemplates,
-
   fillTemplate,
+  searchSimilarIncidents,
 } from '../../lib/api'
 import { saveLastOutputPath } from '../../lib/storage'
 import { WeatherModal } from '../weather-forecast/WeatherForecast'
@@ -62,6 +62,22 @@ export function Studio() {
   const language = useStore(s => s.language)
   const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
 
+  // Similar incident search state
+  const [isSearchingSimilar, setIsSearchingSimilar] = useState(false)
+  const [similarIncidents, setSimilarIncidents] = useState<SimilarIncidentResult[]>([])
+  const [similarSearchError, setSimilarSearchError] = useState<string | null>(null)
+  const [hasSearchedSimilar, setHasSearchedSimilar] = useState(false)
+
+  const similarSearchRequestRef = useRef(0)
+  const handleNarrativeChange = (nextNarrative: string) => {
+    similarSearchRequestRef.current += 1
+    setSimilarIncidents([])
+    setSimilarSearchError(null)
+    setHasSearchedSimilar(false)
+    setIsSearchingSimilar(false)
+    setNarrativeText(nextNarrative)
+  }
+
   // Modals & Loaders
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
@@ -110,7 +126,7 @@ export function Studio() {
         const clean = transcript.replace(/\s+/g, ' ').trim()
         const base = baseNarrativeRef.current
         const combined = base ? `${base}\n${clean}` : clean
-        setNarrativeText(combined)
+        handleNarrativeChange(combined)
         baseNarrativeRef.current = combined
         setStatusMessage({ text: 'Voice transcript added to narrative.', type: 'success' })
       }
@@ -120,7 +136,7 @@ export function Studio() {
         if (interim) {
           const clean = interim.replace(/\s+/g, ' ').trim()
           const base = baseNarrativeRef.current
-          setNarrativeText(base ? `${base}\n${clean}` : clean)
+          handleNarrativeChange(base ? `${base}\n${clean}` : clean)
         }
       },
     }
@@ -421,19 +437,56 @@ export function Studio() {
     }
   }
 
+  // Handle Similar Incident Search
+  const handleSearchSimilarIncidents = async () => {
+    const query = narrativeText.trim()
+
+    if (!query) {
+      setSimilarSearchError('Please enter an incident narrative first.')
+      setSimilarIncidents([])
+      return
+    }
+    const requestId = ++similarSearchRequestRef.current
+    setIsSearchingSimilar(true)
+    setSimilarSearchError(null)
+    setSimilarIncidents([])
+    setHasSearchedSimilar(true)
+    try {
+      const response = await searchSimilarIncidents({
+        query_text: query,
+        limit: 5,
+        min_similarity: 0.7,
+      })
+
+      if (similarSearchRequestRef.current !== requestId) return
+
+      setSimilarIncidents(response.results)
+    } catch (err) {
+      if (similarSearchRequestRef.current !== requestId) return
+
+      setSimilarSearchError(
+        err instanceof Error ? err.message : 'Failed to search similar incidents.'
+      )
+      setSimilarIncidents([])
+    } finally {
+      if (similarSearchRequestRef.current === requestId) {
+        setIsSearchingSimilar(false)
+      }
+    }
+  }
+
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-100">
       {/* Status banner if active */}
       {statusMessage && (
         <div
           key={`${statusMessage.type}-${statusMessage.text}`}
-          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${
-            statusMessage.type === 'error'
-              ? 'bg-red-600 text-white'
-              : statusMessage.type === 'success'
+          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${statusMessage.type === 'error'
+            ? 'bg-red-600 text-white'
+            : statusMessage.type === 'success'
               ? 'bg-emerald-600 text-white'
               : 'bg-zinc-900 text-white'
-          }`}
+            }`}
           aria-live="polite"
         >
           <span>{statusMessage.text}</span>
@@ -483,7 +536,7 @@ export function Studio() {
           isExistingTemplate={Boolean(activeTemplate)}
           isRegistering={isRegistering}
           narrativeText={narrativeText}
-          onNarrativeChange={setNarrativeText}
+          onNarrativeChange={handleNarrativeChange}
           isRecording={sttState === 'recording'}
           isTranscribing={sttState === 'transcribing'}
           onToggleRecording={() => {
@@ -492,6 +545,11 @@ export function Studio() {
           }}
           onFillForm={handleFillForm}
           isFilling={isFilling}
+          onSearchSimilarIncidents={handleSearchSimilarIncidents}
+          isSearchingSimilar={isSearchingSimilar}
+          similarIncidents={similarIncidents}
+          similarSearchError={similarSearchError}
+          hasSearchedSimilar={hasSearchedSimilar}
           onOpenWeather={() => setIsWeatherOpen(true)}
           onOpenZipcode={() => setIsZipcodeOpen(true)}
         />
@@ -504,7 +562,12 @@ export function Studio() {
         initialLatitude={weatherCoords?.lat}
         initialLongitude={weatherCoords?.lon}
         onAgree={weatherText => {
-          setNarrativeText((prev: string) => (prev ? `${prev}\n\n[WEATHER CONDITIONS]\n${weatherText}` : weatherText))
+          const currentNarrative = useStore.getState().narrativeText
+          handleNarrativeChange(
+            currentNarrative
+              ? `${currentNarrative}\n\n[WEATHER CONDITIONS]\n${weatherText}`
+              : weatherText
+          )
           setIsWeatherOpen(false)
         }}
       />

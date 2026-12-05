@@ -1,5 +1,9 @@
 import { API_BASE_URL, DEFAULT_TEMPLATE_DIRECTORY } from './constants'
-import type { Template } from '../types'
+import type {
+  Template,
+  SimilarIncidentSearchRequest,
+  SimilarIncidentSearchResponse,
+} from '../types'
 
 async function parseJsonResponse(response: Response): Promise<unknown> {
   const text = await response.text()
@@ -504,7 +508,7 @@ export async function resolvePreviewUrl(path: string): Promise<string | null> {
   try {
     // FastAPI answers HEAD on GET routes with 405, so probe with GET and drop the body.
     const response = await fetch(candidate)
-    response.body?.cancel().catch(() => {})
+    response.body?.cancel().catch(() => { })
     if (response.ok) return candidate
   } catch {
     // unreachable
@@ -754,4 +758,22 @@ export async function fetchReportResult(
 
   const body = await parseJsonResponse(response)
   return { state: 'json', report: body as PeriodicReport }
+}
+
+export async function searchSimilarIncidents(
+  payload: SimilarIncidentSearchRequest
+): Promise<SimilarIncidentSearchResponse> {
+  const response = await fetch(`${API_BASE_URL}/incidents/search-similar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  const body = await parseJsonResponse(response)
+
+  if (!response.ok) {
+    throw new Error(extractErrorMessage(body, response.status))
+  }
+
+  return body as SimilarIncidentSearchResponse
 }
