@@ -10,6 +10,8 @@ import {
   Calendar,
   Sparkles,
   X,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { useStore } from '../../store'
 import { useTranslation } from '../../lib/i18n'
@@ -35,6 +37,36 @@ export function Submissions() {
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedInputText, setSelectedInputText] = useState<string | null>(null)
+  const [copiedNarrative, setCopiedNarrative] = useState(false)
+
+  useEffect(() => {
+    if (!copiedNarrative) return
+    const timer = window.setTimeout(() => setCopiedNarrative(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copiedNarrative])
+
+  const closeNarrativeModal = () => {
+    setSelectedInputText(null)
+    setCopiedNarrative(false)
+  }
+
+  const handleCopyNarrative = async () => {
+    if (!selectedInputText) return
+    try {
+      await navigator.clipboard.writeText(selectedInputText)
+      setCopiedNarrative(true)
+    } catch {
+      const textarea = document.createElement('textarea')
+      textarea.value = selectedInputText
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(textarea)
+      if (ok) setCopiedNarrative(true)
+    }
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -413,7 +445,7 @@ export function Submissions() {
       {selectedInputText !== null && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSelectedInputText(null)}
+          onClick={closeNarrativeModal}
         >
           <div
             className="bg-white rounded-lg shadow-xl border border-zinc-200 max-w-lg w-full p-5 space-y-4"
@@ -423,7 +455,7 @@ export function Submissions() {
               <h3 className="text-sm font-bold text-zinc-900">{t.submissions.transcriptModalTitle}</h3>
               <button
                 type="button"
-                onClick={() => setSelectedInputText(null)}
+                onClick={closeNarrativeModal}
                 className="text-zinc-400 hover:text-zinc-900 p-1"
               >
                 <X className="w-4 h-4" />
@@ -436,8 +468,28 @@ export function Submissions() {
               </p>
             </div>
 
-            <div className="flex justify-end pt-2">
-              <Button size="sm" onClick={() => setSelectedInputText(null)} className="bg-zinc-900 text-white">
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedInputText}
+                onClick={handleCopyNarrative}
+                className="text-zinc-700"
+              >
+                {copiedNarrative ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+                    {t.submissions.copied}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 mr-1.5" />
+                    {t.submissions.copyText}
+                  </>
+                )}
+              </Button>
+              <Button size="sm" onClick={closeNarrativeModal} className="bg-zinc-900 text-white">
                 {t.submissions.close}
               </Button>
             </div>

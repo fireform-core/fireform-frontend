@@ -246,11 +246,11 @@ export function StudioSidebar({
               <div className="space-y-2.5 mt-2">
                 <div className="relative">
                   <textarea
-                    rows={4}
+                    rows={10}
                     value={narrativeText}
                     onChange={e => onNarrativeChange(e.target.value)}
                     placeholder={t.studio.narrativePlaceholder}
-                    className="w-full text-xs rounded-md border border-zinc-200 bg-white p-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-none"
+                    className="w-full min-h-[180px] text-xs rounded-md border border-zinc-200 bg-white p-2.5 pb-9 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-y"
                   />
                   <button
                     type="button"

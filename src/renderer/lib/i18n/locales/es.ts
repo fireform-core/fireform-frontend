@@ -241,6 +241,8 @@ export const es: Translations = {
     fillMoreForms: 'Complete más formularios en el Estudio para generar inteligencia de palabras clave.',
     transcriptModalTitle: 'Transcripción de la Narrativa del Incidente',
     noTranscriptText: 'Sin texto de transcripción.',
+    copyText: 'Copiar texto',
+    copied: 'Copiado',
     close: 'Cerrar',
     clickToViewTranscript: 'Haga clic para ver la narrativa completa de la transcripción',
   },

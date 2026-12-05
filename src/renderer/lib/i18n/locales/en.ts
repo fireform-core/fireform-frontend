@@ -239,6 +239,8 @@ export const en = {
     fillMoreForms: 'Fill more forms in the Studio to generate keyword intelligence.',
     transcriptModalTitle: 'Incident Narrative Transcript',
     noTranscriptText: 'No transcript text.',
+    copyText: 'Copy text',
+    copied: 'Copied',
     close: 'Close',
     clickToViewTranscript: 'Click to view full transcript narrative',
   },
