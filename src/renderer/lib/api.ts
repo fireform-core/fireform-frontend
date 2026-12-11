@@ -56,6 +56,41 @@ export async function waitForBackend(): Promise<void> {
 
 export type BackendStatus = 'connected' | 'degraded' | 'disconnected'
 
+export type HealthState = 'healthy' | 'degraded' | 'unhealthy'
+
+export interface HealthComponent {
+  status: HealthState
+  response_time_ms?: number
+  detail?: string
+  provider?: string
+  model_loaded?: string
+  provider_version?: string
+  models_available?: Array<{
+    name: string
+    size_gb?: number
+    quantization?: string
+    loaded?: boolean
+    installed?: boolean
+  }>
+  current_load?: {
+    active_requests: number
+    queued_requests: number
+  }
+  disk_free_gb?: number
+}
+
+export interface SystemHealthResponse {
+  status: HealthState
+  version: string
+  uptime_seconds?: number
+  components?: {
+    database: HealthComponent
+    llm: HealthComponent
+    whisper: HealthComponent
+    storage: HealthComponent
+  }
+}
+
 // GET /health: 200 = healthy/degraded, 503 = unhealthy (database down).
 export async function fetchBackendStatus(): Promise<{ status: BackendStatus; detail: string }> {
   try {
@@ -73,6 +108,21 @@ export async function fetchBackendStatus(): Promise<{ status: BackendStatus; det
   } catch {
     return { status: 'disconnected', detail: 'Backend not reachable at 127.0.0.1:8000' }
   }
+}
+
+export async function fetchSystemHealth(): Promise<SystemHealthResponse> {
+  const response = await fetch(`${API_BASE_URL}/health`, {
+    signal: AbortSignal.timeout(10000),
+  })
+
+  const body = await parseJsonResponse(response)
+
+  // 503 is a valid health response when the database is unhealthy.
+  if (!response.ok && response.status !== 503) {
+    throw new Error(extractErrorMessage(body, response.status))
+  }
+
+  return body as SystemHealthResponse
 }
 
 // Voice needs a Whisper service behind the backend. The desktop build has none: there /health

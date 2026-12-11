@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Sparkles, Trash2, User } from 'lucide-react'
+import { Activity, CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Settings2, Sparkles, Trash2, User } from 'lucide-react'
 import { LegalModal } from './LegalSection'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
@@ -13,6 +13,14 @@ import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
 import { useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
+import { AdvancedSettings } from './AdvancedSettings'
+
+const SETTINGS_TABS = [
+  { id: 'general', icon: Settings2 },
+  { id: 'advanced', icon: Activity },
+] as const
+
+type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 
 function SettingRow({
   label,
@@ -75,6 +83,8 @@ interface ProfileState {
 
 export function Settings() {
   const { t, language } = useTranslation()
+  const [activeSubTab, setActiveSubTab] = useState<SettingsTab>('general')
+  const [advancedMounted, setAdvancedMounted] = useState(false)
   const setLanguage = useStore(state => state.setLanguage)
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
@@ -215,16 +225,51 @@ export function Settings() {
     }
   }
 
+  const handleSubTabChange = (tab: SettingsTab) => {
+    if (tab === 'advanced') setAdvancedMounted(true)
+    setActiveSubTab(tab)
+  }
+
   return (
-    <div className="flex-1 overflow-auto bg-zinc-50 p-8">
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="mb-6">
-          <h1 className="text-xl font-bold text-zinc-900 tracking-tight">{t.settings.title}</h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            {t.settings.subtitle}
-          </p>
+    <div className="flex-1 overflow-y-scroll overflow-x-hidden bg-zinc-50 p-8">
+      <div className="max-w-2xl mx-auto">
+        <div className="mb-6 space-y-4">
+          <div>
+            <h1 className="text-xl font-bold text-zinc-900 tracking-tight">{t.settings.title}</h1>
+            <p className="text-sm text-zinc-500 mt-1">
+              {t.settings.subtitle}
+            </p>
+          </div>
+
+          <nav
+            aria-label={t.settings.title}
+            className="inline-flex items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200 text-xs"
+          >
+            {SETTINGS_TABS.map(item => {
+              const Icon = item.icon
+              const isActive = activeSubTab === item.id
+              const tabLabel = item.id === 'general' ? t.settings.title : 'Advanced Settings'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSubTabChange(item.id)}
+                  className={cn(
+                    'px-3 py-1 rounded-md text-xs font-semibold border transition-colors flex items-center gap-1.5 select-none cursor-pointer',
+                    isActive
+                      ? 'bg-white text-zinc-950 shadow-xs border-zinc-200/80'
+                      : 'text-zinc-600 border-transparent hover:text-zinc-900 hover:bg-zinc-200/50'
+                  )}
+                >
+                  <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
+                  {tabLabel}
+                </button>
+              )
+            })}
+          </nav>
         </div>
 
+        <div className={cn('space-y-6', activeSubTab !== 'general' && 'hidden')}>
         <div>
           <div className="flex items-center justify-between gap-3">
             <SectionHeader icon={Cpu} title={t.settings.aiModelSection} />
@@ -489,6 +534,13 @@ export function Settings() {
             </SettingRow>
           </div>
         </div>
+        </div>
+
+        {advancedMounted && (
+          <div className={activeSubTab !== 'advanced' ? 'hidden' : undefined}>
+            <AdvancedSettings />
+          </div>
+        )}
       </div>
       {providersOpen && (
         <ProviderConfigModal initialProvider={initialProvider} onClose={closeProviders} />
