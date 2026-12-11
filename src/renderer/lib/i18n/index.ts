@@ -18,4 +18,14 @@ export function getTranslation(language: SupportedLanguage): Translations {
   return translations[language] || en
 }
 
+// BCP 47 locale for dates and numbers; undefined keeps the system default.
+const LOCALES: Record<SupportedLanguage, string | undefined> = {
+  en: undefined,
+  es: 'es-ES',
+}
+
+export function localeFor(language: SupportedLanguage): string | undefined {
+  return LOCALES[language]
+}
+
 export type { Translations }

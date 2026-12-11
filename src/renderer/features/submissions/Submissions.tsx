@@ -14,7 +14,7 @@ import {
   Check,
 } from 'lucide-react'
 import { useStore } from '../../store'
-import { useTranslation } from '../../lib/i18n'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import type { FormSubmissionData, AnalyticsData } from '../../lib/api'
 import { fetchSubmissions, fetchAnalytics } from '../../lib/api'
 import { Button } from '../../components/ui/button'
@@ -97,7 +97,7 @@ export function Submissions() {
     if (!isoStr) return 'N/A'
     try {
       const date = new Date(isoStr)
-      return date.toLocaleDateString(language === 'es' ? 'es-ES' : undefined, {
+      return date.toLocaleDateString(localeFor(language), {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
