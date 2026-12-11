@@ -18,7 +18,7 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Badge } from '../../components/ui/badge'
 import { cn } from '../../lib/utils'
-import type { FieldRow } from '../../types'
+import type { FieldRow, SimilarIncidentResult } from '../../types'
 import { FIELD_TYPES, TYPE_VALUE_TO_LABEL } from '../../lib/constants'
 import { useTranslation } from '../../lib/i18n'
 
@@ -52,6 +52,11 @@ interface StudioSidebarProps {
 
   onFillForm: () => void
   isFilling: boolean
+  onSearchSimilarIncidents: () => void
+  isSearchingSimilar: boolean
+  similarIncidents: SimilarIncidentResult[]
+  similarSearchError: string | null
+  hasSearchedSimilar: boolean
   onOpenWeather: () => void
   onOpenZipcode: () => void
 }
@@ -84,6 +89,11 @@ export function StudioSidebar({
   onToggleRecording,
   onFillForm,
   isFilling,
+  onSearchSimilarIncidents,
+  isSearchingSimilar,
+  similarIncidents,
+  similarSearchError,
+  hasSearchedSimilar,
   onOpenWeather,
   onOpenZipcode,
 }: StudioSidebarProps) {
@@ -301,6 +311,98 @@ export function StudioSidebar({
                     {t.studio.address}
                   </Button>
 
+                </div>
+
+                {/* Similar Incident Search */}
+                <div className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
+                  <div className="flex items-center gap-2">
+                    <Search className="h-3.5 w-3.5 text-blue-600" />
+                    <span className="text-xs font-semibold text-zinc-800">
+                      Similar Incidents
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-zinc-500">
+                    Find previously reported incidents with similar descriptions.
+                  </p>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onSearchSimilarIncidents}
+                    disabled={!narrativeText.trim() || isSearchingSimilar}
+                    className="w-full text-xs"
+                  >
+                    {isSearchingSimilar ? (
+                      <>
+                        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                        Searching incidents...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="mr-2 h-3.5 w-3.5" />
+                        Find Similar Incidents
+                      </>
+                    )}
+                  </Button>
+
+                  {similarSearchError && (
+                    <p className="text-[11px] text-red-600" role="alert">
+                      {similarSearchError}
+                    </p>
+                  )}
+                  {hasSearchedSimilar &&
+                    !isSearchingSimilar &&
+                    !similarSearchError &&
+                    similarIncidents.length === 0 && (
+                      <p className="text-[11px] text-zinc-500">
+                        No similar incidents found.
+                      </p>
+                    )}
+
+                  {similarIncidents.length > 0 && (
+                    <div className="space-y-2">
+                      {similarIncidents.map(incident => (
+                        <div
+                          key={incident.incident_id}
+                          className="rounded-md border border-zinc-100 bg-zinc-50 p-2.5 space-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold text-zinc-800">
+                              {incident.incident_name ||
+                                incident.incident_number ||
+                                'Untitled incident'}
+                            </span>
+
+                            <Badge variant="secondary" className="shrink-0 text-[10px]">
+                              {(incident.similarity_score * 100).toFixed(1)}%
+                            </Badge>
+                          </div>
+
+                          {incident.incident_number && incident.incident_name && (
+                            <p className="text-[10px] text-zinc-500">
+                              {incident.incident_number}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap gap-x-2 text-[10px] text-zinc-500">
+                            {incident.incident_type && (
+                              <span>{incident.incident_type}</span>
+                            )}
+                            {incident.incident_date && (
+                              <span>{incident.incident_date}</span>
+                            )}
+                          </div>
+
+                          {incident.notes && (
+                            <p className="text-[11px] text-zinc-600 line-clamp-3">
+                              {incident.notes}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
