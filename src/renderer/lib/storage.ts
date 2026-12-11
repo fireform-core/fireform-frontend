@@ -102,12 +102,17 @@ export function savePinnedLLMModels(pinned: PinnedLLMModels): void {
 }
 
 const LANGUAGE_KEY = 'fireform.language.v1'
-export type SupportedLanguage = 'en' | 'es'
+export const SUPPORTED_LANGUAGES = ['en', 'es'] as const
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
+
+export function isSupportedLanguage(value: unknown): value is SupportedLanguage {
+  return SUPPORTED_LANGUAGES.includes(value as SupportedLanguage)
+}
 
 export function loadLanguage(): SupportedLanguage {
   try {
     const raw = localStorage.getItem(LANGUAGE_KEY)
-    return raw === 'es' ? 'es' : 'en'
+    return isSupportedLanguage(raw) ? raw : 'en'
   } catch {
     return 'en'
   }
