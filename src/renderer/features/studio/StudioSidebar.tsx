@@ -256,7 +256,7 @@ export function StudioSidebar({
                     value={narrativeText}
                     onChange={e => onNarrativeChange(e.target.value)}
                     placeholder={t.studio.narrativePlaceholder}
-                    className="w-full min-h-[180px] text-xs rounded-md border border-zinc-200 bg-white p-2.5 pb-9 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-y"
+                    className="block w-full min-h-[180px] text-xs rounded-md border border-zinc-200 bg-white p-2.5 pb-12 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-y"
                   />
                   {/* Record/stop button: a labelled pill, red with a stop square and timer while recording */}
                   <button
@@ -265,7 +265,7 @@ export function StudioSidebar({
                     disabled={isTranscribing}
                     aria-pressed={isRecording}
                     className={cn(
-                      'absolute right-2 bottom-2 h-7 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-xs',
+                      'absolute right-4 bottom-3 h-7 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-xs',
                       isRecording
                         ? 'bg-red-600 text-white hover:bg-red-700'
                         : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900'
