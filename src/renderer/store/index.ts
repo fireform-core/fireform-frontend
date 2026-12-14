@@ -10,6 +10,7 @@ import {
   type ReportFormat,
 } from '../lib/api'
 import { isUsable, reconcileChoice } from '../lib/llmModels'
+import { createEmptyFieldRow } from '../lib/utils'
 import {
   loadTemplates,
   saveTemplates,
@@ -66,17 +67,19 @@ export interface StudioDraft {
   descriptionEdited: boolean
 }
 
-const EMPTY_STUDIO_DRAFT: StudioDraft = {
-  mode: 'filler',
-  templateName: '',
-  templateDescription: '',
-  fieldRows: [{ name: '', type: 'string' }],
-  selectedFile: null,
-  uploadedPdfPath: null,
-  seededTemplateId: null,
-  fieldsEdited: false,
-  pdfChanged: false,
-  descriptionEdited: false,
+function createEmptyStudioDraft(mode: StudioDraft['mode'] = 'filler'): StudioDraft {
+  return {
+    mode,
+    templateName: '',
+    templateDescription: '',
+    fieldRows: [createEmptyFieldRow()],
+    selectedFile: null,
+    uploadedPdfPath: null,
+    seededTemplateId: null,
+    fieldsEdited: false,
+    pdfChanged: false,
+    descriptionEdited: false,
+  }
 }
 
 let llmCatalogRefresh: Promise<LLMModelsResponse> | null = null
@@ -88,7 +91,7 @@ interface AppStore {
   activeTab: string
   previewPath: string
   activeTemplateId: number | null
-  selectedFieldKey: string | null
+  selectedFieldId: string | null
   narrativeText: string
   // Narrative edited since the last successful fill
   narrativeDirty: boolean
@@ -111,7 +114,7 @@ interface AppStore {
   setActiveTab: (tab: string) => void
   setPreviewPath: (path: string) => void
   setActiveTemplateId: (id: number | null) => void
-  setSelectedFieldKey: (key: string | null) => void
+  setSelectedFieldId: (key: string | null) => void
   setNarrativeText: (text: string | ((prev: string) => string)) => void
   markNarrativeFilled: () => void
   setStudioDraft: (patch: Partial<StudioDraft>) => void
@@ -146,11 +149,11 @@ export const useStore = create<AppStore>((set, get) => ({
   activeTab: 'studio',
   previewPath: loadLastOutputPath() || '',
   activeTemplateId: null,
-  selectedFieldKey: null,
+  selectedFieldId: null,
   // Studio narrative: kept in memory only (may contain incident PII), survives tab switches
   narrativeText: '',
   narrativeDirty: false,
-  studioDraft: EMPTY_STUDIO_DRAFT,
+  studioDraft: createEmptyStudioDraft(),
   selectedLLM: loadSelectedLLM(),
   llmCatalog: null,
   pinnedLLMModels: loadPinnedLLMModels(),
@@ -220,7 +223,7 @@ export const useStore = create<AppStore>((set, get) => ({
   setActiveTab: (activeTab) => set({ activeTab }),
   setPreviewPath: (previewPath) => set({ previewPath }),
   setActiveTemplateId: (activeTemplateId) => set({ activeTemplateId }),
-  setSelectedFieldKey: (selectedFieldKey) => set({ selectedFieldKey }),
+  setSelectedFieldId: (selectedFieldId) => set({ selectedFieldId }),
   setNarrativeText: (text) =>
     set(state => ({
       narrativeText: typeof text === 'function' ? text(state.narrativeText) : text,
@@ -236,7 +239,11 @@ export const useStore = create<AppStore>((set, get) => ({
       },
     })),
   // Discard the draft; keeps the Builder/Filler mode the user is in
-  resetStudioDraft: () => set(state => ({ studioDraft: { ...EMPTY_STUDIO_DRAFT, mode: state.studioDraft.mode } })),
+  resetStudioDraft: () =>
+    set(state => ({
+      selectedFieldId: null,
+      studioDraft: createEmptyStudioDraft(state.studioDraft.mode),
+    })),
   setSelectedLLM: (selectedLLM) => {
     saveSelectedLLM(selectedLLM)
     set({ selectedLLM })

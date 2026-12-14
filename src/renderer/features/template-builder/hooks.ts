@@ -1,25 +1,35 @@
 import { useState, useCallback } from 'react'
 import type { FieldRow } from '../../types'
-import { normalizeFieldType } from '../../lib/utils'
+import { createEmptyFieldRow, createFieldRowId, normalizeFieldType } from '../../lib/utils'
 
 type RowsSetter = (rows: FieldRow[] | ((prev: FieldRow[]) => FieldRow[])) => void
 
 // Pass `external` to keep the rows somewhere longer-lived than the component (e.g. the store)
 export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
-  const localRows = useState<FieldRow[]>([{ name: '', type: 'string' }])
+  const localRows = useState<FieldRow[]>(() => [createEmptyFieldRow()])
   const [fieldRows, setFieldRows] = external ?? localRows
 
   const addRow = useCallback(() => {
-    setFieldRows(prev => [...prev, { name: '', type: 'string' }])
+    setFieldRows(prev => [...prev, createEmptyFieldRow()])
   }, [setFieldRows])
 
   const removeRow = useCallback((index: number) => {
     setFieldRows(prev => prev.filter((_, i) => i !== index))
   }, [setFieldRows])
 
+  const removeRowById = useCallback((id: string) => {
+    setFieldRows(prev => prev.filter(row => row.id !== id))
+  }, [setFieldRows])
+
   const updateRow = useCallback((index: number, updates: Partial<FieldRow>) => {
     setFieldRows(prev =>
       prev.map((row, i) => (i === index ? { ...row, ...updates } : row))
+    )
+  }, [setFieldRows])
+
+  const updateRowById = useCallback((id: string, updates: Partial<FieldRow>) => {
+    setFieldRows(prev =>
+      prev.map(row => (row.id === id ? { ...row, ...updates, id: row.id } : row))
     )
   }, [setFieldRows])
 
@@ -38,12 +48,13 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
       if (confirmReplace && hasExisting) {
         const replace = window.confirm(
           `This PDF has ${fields.length} fillable field${fields.length === 1 ? '' : 's'}.\n\n` +
-            'Replace your current form fields with them? Your existing entries will be lost.'
+          'Replace your current form fields with them? Your existing entries will be lost.'
         )
         if (!replace) return 'kept'
       }
       setFieldRows(
         fields.map(f => ({
+          id: createFieldRowId(),
           name: f.description || f.name || '',
           type: normalizeFieldType(f.type),
         }))
@@ -54,8 +65,8 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
   )
 
   const resetRows = useCallback(() => {
-    setFieldRows([{ name: '', type: 'string' }])
+    setFieldRows([createEmptyFieldRow()])
   }, [setFieldRows])
 
-  return { fieldRows, addRow, removeRow, updateRow, moveRow, seedFromApiFields, resetRows }
+  return { fieldRows, addRow, removeRow, removeRowById, updateRow, updateRowById, moveRow, seedFromApiFields, resetRows }
 }

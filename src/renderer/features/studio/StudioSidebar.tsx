@@ -34,10 +34,10 @@ interface StudioSidebarProps {
   onFileSelect: (file: File) => void
   fieldRows: FieldRow[]
   onAddField: () => void
-  onRemoveField: (index: number) => void
-  onUpdateField: (index: number, updates: Partial<FieldRow>) => void
-  selectedFieldKey: string | null
-  onSelectField: (key: string) => void
+  onRemoveField: (id: string) => void
+  onUpdateField: (id: string, updates: Partial<FieldRow>) => void
+  selectedFieldId: string | null
+  onSelectField: (id: string) => void
   onMakeFillable: () => void
   isMakeFillableLoading: boolean
   onRegisterTemplate: () => void
@@ -70,7 +70,7 @@ export function StudioSidebar({
   onAddField,
   onRemoveField,
   onUpdateField,
-  selectedFieldKey,
+  selectedFieldId,
   onSelectField,
   onMakeFillable,
   isMakeFillableLoading,
@@ -110,10 +110,9 @@ export function StudioSidebar({
   }, [fieldRows, filterQuery])
 
   // Active selected field for the Field Properties inspector
-  const selectedFieldIndex = fieldRows.findIndex(
-    f => f.name === selectedFieldKey
-  )
-  const selectedField = selectedFieldIndex >= 0 ? fieldRows[selectedFieldIndex] : null
+  const selectedField = fieldRows.find(
+    f => f.id === selectedFieldId
+  ) ?? null
 
   return (
     <aside className="w-96 flex flex-col h-full min-h-0 bg-white border-l border-zinc-200 select-none overflow-hidden font-sans">
@@ -153,73 +152,73 @@ export function StudioSidebar({
       <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-zinc-100">
         {/* Section 1: Template Metadata (Photo 1 matching) */}
         {mode === 'builder' && (
-        <div className="p-3.5">
-          <div
-            onClick={() => toggleSection('template')}
-            className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
-          >
-            <div className="flex items-center gap-1.5">
-              {openSections.template ? (
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              )}
-              <span>{t.studio.template}</span>
+          <div className="p-3.5">
+            <div
+              onClick={() => toggleSection('template')}
+              className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
+            >
+              <div className="flex items-center gap-1.5">
+                {openSections.template ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+                )}
+                <span>{t.studio.template}</span>
+              </div>
+              <span className="text-[11px] font-mono lowercase text-zinc-400 font-normal">
+                {templateName}
+              </span>
             </div>
-            <span className="text-[11px] font-mono lowercase text-zinc-400 font-normal">
-              {templateName}
-            </span>
-          </div>
 
-          {openSections.template && (
-            <div className="space-y-2.5 mt-2">
-              <div>
-                <Input
-                  value={templateName}
-                  onChange={e => onTemplateNameChange(e.target.value)}
-                  placeholder={t.studio.templateNamePlaceholder}
-                  className="font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
-                  {t.studio.templateDescLabel}
-                </label>
-                <textarea
-                  rows={3}
-                  value={templateDescription}
-                  onChange={e => onTemplateDescriptionChange(e.target.value)}
-                  placeholder={t.studio.templateDescPlaceholder}
-                  className="w-full text-xs rounded-md border border-zinc-200 bg-white p-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-none font-sans"
-                />
-              </div>
-
-              {/* PDF File Upload Trigger / Dropzone */}
-              <div className="border border-dashed border-zinc-200 hover:border-zinc-400 rounded-md p-2.5 text-center bg-zinc-50/50 hover:bg-zinc-50 transition-colors">
-                <label className="cursor-pointer block">
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    className="hidden"
-                    onChange={e => {
-                      if (e.target.files?.[0]) onFileSelect(e.target.files[0])
-                    }}
+            {openSections.template && (
+              <div className="space-y-2.5 mt-2">
+                <div>
+                  <Input
+                    value={templateName}
+                    onChange={e => onTemplateNameChange(e.target.value)}
+                    placeholder={t.studio.templateNamePlaceholder}
+                    className="font-medium"
                   />
-                  <div className="flex items-center justify-center gap-1.5 text-xs text-zinc-700 font-medium">
-                    <Upload className="w-3.5 h-3.5 text-zinc-500" />
-                    <span>{selectedFile ? selectedFile.name : t.studio.uploadPdf}</span>
-                  </div>
-                </label>
-              </div>
+                </div>
 
-              <div className="text-[10px] text-zinc-400 font-mono flex items-center justify-between">
-                <span>{templateName && `form_type: ${templateName.toLowerCase().replace(/\s+/g, '_')}`}</span>
-                <span>{hasPdf ? t.studio.pdfReady : t.studio.noPdfYet}</span>
+                <div>
+                  <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
+                    {t.studio.templateDescLabel}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={templateDescription}
+                    onChange={e => onTemplateDescriptionChange(e.target.value)}
+                    placeholder={t.studio.templateDescPlaceholder}
+                    className="w-full text-xs rounded-md border border-zinc-200 bg-white p-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-none font-sans"
+                  />
+                </div>
+
+                {/* PDF File Upload Trigger / Dropzone */}
+                <div className="border border-dashed border-zinc-200 hover:border-zinc-400 rounded-md p-2.5 text-center bg-zinc-50/50 hover:bg-zinc-50 transition-colors">
+                  <label className="cursor-pointer block">
+                    <input
+                      type="file"
+                      accept="application/pdf"
+                      className="hidden"
+                      onChange={e => {
+                        if (e.target.files?.[0]) onFileSelect(e.target.files[0])
+                      }}
+                    />
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-zinc-700 font-medium">
+                      <Upload className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>{selectedFile ? selectedFile.name : t.studio.uploadPdf}</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="text-[10px] text-zinc-400 font-mono flex items-center justify-between">
+                  <span>{templateName && `form_type: ${templateName.toLowerCase().replace(/\s+/g, '_')}`}</span>
+                  <span>{hasPdf ? t.studio.pdfReady : t.studio.noPdfYet}</span>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
         )}
 
         {/* Mode Specific Section: Filler Narrative Input */}
@@ -310,183 +309,183 @@ export function StudioSidebar({
         {/* Section 2: Fields List (Photo 1 Matching) */}
         {/* Fields and Field Properties are template-building tools: Builder mode only */}
         {mode === 'builder' && (<>
-        <div className="p-3.5">
-          <div
-            onClick={() => toggleSection('fields')}
-            className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
-          >
-            <div className="flex items-center gap-1.5">
-              {openSections.fields ? (
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              )}
-              <span>{t.studio.formFields}</span>
-            </div>
-            <span className="text-[11px] font-mono text-zinc-500 font-semibold">
-              {fieldRows.length}
-            </span>
-          </div>
-
-          {openSections.fields && (
-            <div className="space-y-2 mt-2">
-              {/* Search Filter Input (matching Photo 1 'Filter fields...') */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
-                <Input
-                  value={filterQuery}
-                  onChange={e => setFilterQuery(e.target.value)}
-                  placeholder={t.studio.searchFieldsPlaceholder}
-                  className="pl-8 text-xs h-8"
-                />
+          <div className="p-3.5">
+            <div
+              onClick={() => toggleSection('fields')}
+              className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
+            >
+              <div className="flex items-center gap-1.5">
+                {openSections.fields ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+                )}
+                <span>{t.studio.formFields}</span>
               </div>
+              <span className="text-[11px] font-mono text-zinc-500 font-semibold">
+                {fieldRows.length}
+              </span>
+            </div>
 
-              {/* Scrollable Fields List Items */}
-              <div className="max-h-64 overflow-y-auto space-y-1 pr-0.5 divide-y divide-zinc-50 border border-zinc-100 rounded-md p-1 bg-zinc-50/40">
-                {filteredFields.map((field, idx) => {
-                  const isSelected = selectedFieldKey === field.name
-                  return (
-                    <div
-                      key={idx}
-                      onClick={() => onSelectField(field.name)}
-                      className={cn(
-                        'flex items-center justify-between p-1.5 rounded text-xs cursor-pointer transition-colors',
-                        isSelected
-                          ? 'bg-zinc-900 text-white font-medium'
-                          : 'hover:bg-zinc-100 text-zinc-800'
-                      )}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={cn(
-                            'font-mono text-[10px] w-5',
-                            isSelected ? 'text-zinc-300 font-bold' : 'text-zinc-400'
-                          )}
-                        >
-                          #{idx + 1}
-                        </span>
-                        <div className="truncate">
-                          <p className="truncate text-xs">{field.name || 'Unnamed Field'}</p>
-                          <div className="flex items-center gap-1 mt-0.5">
-                            <span
-                              className={cn(
-                                'text-[9px] uppercase font-mono font-semibold px-1 rounded',
-                                isSelected
-                                  ? 'bg-blue-900/60 text-blue-200'
-                                  : 'bg-blue-50 text-blue-700'
-                              )}
-                            >
-                              {TYPE_VALUE_TO_LABEL[field.type] || field.type}
-                            </span>
+            {openSections.fields && (
+              <div className="space-y-2 mt-2">
+                {/* Search Filter Input (matching Photo 1 'Filter fields...') */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
+                  <Input
+                    value={filterQuery}
+                    onChange={e => setFilterQuery(e.target.value)}
+                    placeholder={t.studio.searchFieldsPlaceholder}
+                    className="pl-8 text-xs h-8"
+                  />
+                </div>
+
+                {/* Scrollable Fields List Items */}
+                <div className="max-h-64 overflow-y-auto space-y-1 pr-0.5 divide-y divide-zinc-50 border border-zinc-100 rounded-md p-1 bg-zinc-50/40">
+                  {filteredFields.map((field, idx) => {
+                    const isSelected = selectedFieldId === field.id
+                    return (
+                      <div
+                        key={field.id}
+                        onClick={() => onSelectField(field.id)}
+                        className={cn(
+                          'flex items-center justify-between p-1.5 rounded text-xs cursor-pointer transition-colors',
+                          isSelected
+                            ? 'bg-zinc-900 text-white font-medium'
+                            : 'hover:bg-zinc-100 text-zinc-800'
+                        )}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={cn(
+                              'font-mono text-[10px] w-5',
+                              isSelected ? 'text-zinc-300 font-bold' : 'text-zinc-400'
+                            )}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <div className="truncate">
+                            <p className="truncate text-xs">{field.name || 'Unnamed Field'}</p>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span
+                                className={cn(
+                                  'text-[9px] uppercase font-mono font-semibold px-1 rounded',
+                                  isSelected
+                                    ? 'bg-blue-900/60 text-blue-200'
+                                    : 'bg-blue-50 text-blue-700'
+                                )}
+                              >
+                                {TYPE_VALUE_TO_LABEL[field.type] || field.type}
+                              </span>
+                            </div>
                           </div>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation()
+                            onRemoveField(field.id)
+                          }}
+                          className={cn(
+                            'p-1 rounded hover:opacity-100 opacity-60 text-xs transition-opacity',
+                            isSelected ? 'text-zinc-300 hover:text-white' : 'text-zinc-400 hover:text-red-600'
+                          )}
+                          title="Delete field"
+                        >
+                          ×
+                        </button>
                       </div>
+                    )
+                  })}
+                </div>
 
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          onRemoveField(idx)
-                        }}
-                        className={cn(
-                          'p-1 rounded hover:opacity-100 opacity-60 text-xs transition-opacity',
-                          isSelected ? 'text-zinc-300 hover:text-white' : 'text-zinc-400 hover:text-red-600'
-                        )}
-                        title="Delete field"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  )
-                })}
+                {/* Action Buttons: Add Field & Extract Schema */}
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={onAddField}
+                    className="flex-1 bg-white text-zinc-800 border-zinc-200 text-xs"
+                  >
+                    <Plus className="w-3 h-3 mr-1" />
+                    {t.studio.addField}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={onMakeFillable}
+                    disabled={isMakeFillableLoading}
+                    className="flex-1 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white border-zinc-900 text-xs"
+                  >
+                    <Sparkles className="w-3 h-3 mr-1 text-amber-300" />
+                    {isMakeFillableLoading ? t.studio.extracting : t.studio.aiSchema}
+                  </Button>
+                </div>
               </div>
-
-              {/* Action Buttons: Add Field & Extract Schema */}
-              <div className="flex items-center gap-1.5 pt-1">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={onAddField}
-                  className="flex-1 bg-white text-zinc-800 border-zinc-200 text-xs"
-                >
-                  <Plus className="w-3 h-3 mr-1" />
-                  {t.studio.addField}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={onMakeFillable}
-                  disabled={isMakeFillableLoading}
-                  className="flex-1 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white border-zinc-900 text-xs"
-                >
-                  <Sparkles className="w-3 h-3 mr-1 text-amber-300" />
-                  {isMakeFillableLoading ? t.studio.extracting : t.studio.aiSchema}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Section 3: Field Properties Inspector */}
-        <div className="p-3.5">
-          <div
-            onClick={() => toggleSection('properties')}
-            className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
-          >
-            <div className="flex items-center gap-1.5">
-              {openSections.properties ? (
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              )}
-              <span>{t.studio.fieldProperties}</span>
-            </div>
+            )}
           </div>
 
-          {openSections.properties && (
-            <div className="space-y-2 mt-2">
-              {selectedField ? (
-                <div className="space-y-2 bg-zinc-50 p-2.5 rounded-md border border-zinc-200">
-                  <div>
-                    <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
-                      {t.studio.fieldLabel}
-                    </label>
-                    <Input
-                      value={selectedField.name}
-                      onChange={e =>
-                        onUpdateField(selectedFieldIndex, { name: e.target.value })
-                      }
-                      className="text-xs bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
-                      {t.studio.dataType}
-                    </label>
-                    <select
-                      value={selectedField.type}
-                      onChange={e =>
-                        onUpdateField(selectedFieldIndex, { type: e.target.value })
-                      }
-                      className="w-full text-xs h-8 rounded-md border border-zinc-200 bg-white px-2 font-medium text-zinc-800"
-                    >
-                      {FIELD_TYPES.map(t => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-zinc-400 italic py-2 text-center">
-                  {t.studio.selectFieldPrompt}
-                </p>
-              )}
+          {/* Section 3: Field Properties Inspector */}
+          <div className="p-3.5">
+            <div
+              onClick={() => toggleSection('properties')}
+              className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-600 cursor-pointer hover:text-zinc-900 mb-2"
+            >
+              <div className="flex items-center gap-1.5">
+                {openSections.properties ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+                )}
+                <span>{t.studio.fieldProperties}</span>
+              </div>
             </div>
-          )}
-        </div>
+
+            {openSections.properties && (
+              <div className="space-y-2 mt-2">
+                {selectedField ? (
+                  <div className="space-y-2 bg-zinc-50 p-2.5 rounded-md border border-zinc-200">
+                    <div>
+                      <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
+                        {t.studio.fieldLabel}
+                      </label>
+                      <Input
+                        value={selectedField.name}
+                        onChange={e =>
+                          onUpdateField(selectedField.id, { name: e.target.value })
+                        }
+                        className="text-xs bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block mb-1">
+                        {t.studio.dataType}
+                      </label>
+                      <select
+                        value={selectedField.type}
+                        onChange={e =>
+                          onUpdateField(selectedField.id, { type: e.target.value })
+                        }
+                        className="w-full text-xs h-8 rounded-md border border-zinc-200 bg-white px-2 font-medium text-zinc-800"
+                      >
+                        {FIELD_TYPES.map(t => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-400 italic py-2 text-center">
+                    {t.studio.selectFieldPrompt}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </>)}
       </div>
 
@@ -506,7 +505,7 @@ export function StudioSidebar({
         ) : (
           <Button
             onClick={onFillForm}
-            disabled={isFilling || (!narrativeText.trim() && !selectedFieldKey)}
+            disabled={isFilling || (!narrativeText.trim() && !selectedFieldId)}
             className="w-full bg-zinc-950 hover:bg-zinc-800 text-white font-semibold h-10 text-sm shadow-sm rounded-md"
           >
             <Sparkles className="w-4 h-4 mr-2 text-amber-300" />
