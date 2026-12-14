@@ -196,7 +196,7 @@ export function TemplatesList() {
             return (
               <Card
                 key={tpl.id}
-                className="hover:border-zinc-400 transition-all cursor-pointer group flex flex-col justify-between"
+                className="hover:border-zinc-400 transition-all group flex flex-col justify-between"
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between">
@@ -208,12 +208,9 @@ export function TemplatesList() {
                         <CardTitle className="text-sm font-semibold text-zinc-900">
                           {tpl.name}
                         </CardTitle>
-                        <p className="text-[10px] font-mono text-zinc-400 truncate max-w-[180px]">
-                          {tpl.pdf_path}
-                        </p>
                       </div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-mono">
+                    <Badge variant="outline" className="text-[10px]">
                       {count} {count === 1 ? t.templatesList.field : t.templatesList.fields}
                     </Badge>
                   </div>
@@ -288,7 +285,6 @@ export function TemplatesList() {
             <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase font-mono text-[10px]">
               <tr>
                 <th className="px-4 py-2.5">{t.templatesList.templateName}</th>
-                <th className="px-4 py-2.5">{t.templatesList.pdfPath}</th>
                 <th className="px-4 py-2.5">{t.templatesList.fields}</th>
                 <th className="px-4 py-2.5 text-right">{t.templatesList.actions}</th>
               </tr>
@@ -306,10 +302,7 @@ export function TemplatesList() {
                         <span>{tpl.name}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-zinc-500 text-[11px] truncate max-w-xs">
-                      {tpl.pdf_path}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-zinc-700">
+                    <td className="px-4 py-3 text-zinc-700">
                       <Badge variant="outline" className="text-[10px]">
                         {count} {count === 1 ? t.templatesList.field : t.templatesList.fields}
                       </Badge>
@@ -322,13 +315,14 @@ export function TemplatesList() {
                           onClick={() => handlePreview(tpl.pdf_path)}
                           className="text-zinc-600"
                         >
+                          <Eye className="w-3 h-3 mr-1" />
                           {t.templatesList.preview}
                         </Button>
                         <Button
                           variant="ghost"
                           size="xs"
                           onClick={() => handleViewDescription(tpl.name, tpl.description)}
-                          className="text-zinc-600 hover:text-zinc-900 text-xs"
+                          className="text-zinc-600 hover:text-zinc-900"
                         >
                           <Info className="w-3 h-3 mr-1" />
                           {t.templatesList.description}
@@ -385,7 +379,7 @@ export function TemplatesList() {
       />
       {selectedDescription && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={e => {
             if (e.target === e.currentTarget) {
               setSelectedDescription(null)
@@ -393,12 +387,12 @@ export function TemplatesList() {
           }}
         >
           <div
-            className="modal-content"
+            className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="template-description-title"
           >
-            <div className="modal-body">
+            <div>
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-7 h-7 rounded bg-zinc-100 flex items-center justify-center text-zinc-700">
                   <Info className="w-4 h-4" />
@@ -421,7 +415,7 @@ export function TemplatesList() {
               </p>
             </div>
 
-            <div className="modal-footer">
+            <div className="mt-4 flex justify-end">
               <Button
                 type="button"
                 variant="secondary"

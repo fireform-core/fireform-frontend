@@ -8,7 +8,6 @@ import {
   Layers,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { Badge } from '../../components/ui/badge'
 import { resolvePreviewUrl } from '../../lib/api'
 import { cn, withPdfViewerParams } from '../../lib/utils'
 import type { Template } from '../../types'
@@ -25,7 +24,6 @@ interface DocumentViewerProps {
 
 export function DocumentViewer({
   template,
-  fields,
   pdfPath,
   filledPdfPath = null,
   onFileSelect,
@@ -62,7 +60,6 @@ export function DocumentViewer({
   const prevLastFillTimeRef = useRef<number>(0)
 
   const templateName = template?.name || (pdfPath ? pdfPath.split('/').pop() : 'Document Preview')
-  const totalFields = fields.length
 
   // Resolve blank template URL
   useEffect(() => {
@@ -172,18 +169,8 @@ export function DocumentViewer({
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 font-semibold text-xs text-zinc-900 truncate">
             <FileText className="w-4 h-4 text-zinc-700 flex-shrink-0" />
-            <span className="truncate">{templateName}</span>
-            {pdfPath && (
-              <span className="truncate text-[11px] text-zinc-400 font-normal" title={pdfPath}>
-                {pdfPath}
-              </span>
-            )}
+            <span className="truncate" title={pdfPath || undefined}>{templateName}</span>
           </div>
-
-          <Badge variant="outline" className="text-[10px] bg-zinc-50 border-zinc-200 font-mono text-zinc-600">
-            {totalFields} {totalFields === 1 ? 'field' : 'fields'}
-          </Badge>
-
         </div>
 
         {/* Action Controls */}
@@ -286,8 +273,8 @@ export function DocumentViewer({
                 <div className="bg-zinc-950/90 text-white backdrop-blur-md px-4 py-2.5 rounded-xl shadow-2xl border border-zinc-800 flex items-center gap-3">
                   <Loader2 className="w-4 h-4 text-emerald-400 animate-spin flex-shrink-0" />
                   <div>
-                    <p className="text-xs font-semibold text-zinc-100">LLM Processing Document...</p>
-                    <p className="text-[10px] text-zinc-400">Extracting narrative & mapping fields</p>
+                    <p className="text-xs font-semibold text-zinc-100">Filling the form…</p>
+                    <p className="text-[10px] text-zinc-400">Reading your narrative and filling in the fields</p>
                   </div>
                 </div>
               </div>

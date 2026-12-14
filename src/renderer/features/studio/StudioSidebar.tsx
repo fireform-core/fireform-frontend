@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -7,7 +7,7 @@ import {
   Sparkles,
   Upload,
   Mic,
-  MicOff,
+  Square,
   Loader2,
   CloudRain,
   MapPin,
@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { Badge } from '../../components/ui/badge'
 import { cn } from '../../lib/utils'
 import type { FieldRow } from '../../types'
 import { FIELD_TYPES, TYPE_VALUE_TO_LABEL } from '../../lib/constants'
@@ -95,6 +94,20 @@ export function StudioSidebar({
     narrative: true,
   })
   const [filterQuery, setFilterQuery] = useState('')
+  // Elapsed time shown on the dictation button while recording
+  const [recordingStartedAt, setRecordingStartedAt] = useState<number | null>(null)
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    if (!isRecording) return
+    const id = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(id)
+  }, [isRecording])
+  const elapsedSec = recordingStartedAt ? Math.max(0, Math.floor((now - recordingStartedAt) / 1000)) : 0
+  const elapsedLabel = `${Math.floor(elapsedSec / 60)}:${String(elapsedSec % 60).padStart(2, '0')}`
+  const handleToggleRecording = () => {
+    if (!isRecording) setRecordingStartedAt(Date.now())
+    onToggleRecording()
+  }
 
   const toggleSection = (section: keyof typeof openSections) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }))
@@ -166,9 +179,6 @@ export function StudioSidebar({
               )}
               <span>{t.studio.template}</span>
             </div>
-            <span className="text-[11px] font-mono lowercase text-zinc-400 font-normal">
-              {templateName}
-            </span>
           </div>
 
           {openSections.template && (
@@ -213,9 +223,8 @@ export function StudioSidebar({
                 </label>
               </div>
 
-              <div className="text-[10px] text-zinc-400 font-mono flex items-center justify-between">
-                <span>{templateName && `form_type: ${templateName.toLowerCase().replace(/\s+/g, '_')}`}</span>
-                <span>{hasPdf ? t.studio.pdfReady : t.studio.noPdfYet}</span>
+              <div className="text-[10px] text-zinc-400 text-right">
+                {hasPdf ? t.studio.pdfReady : t.studio.noPdfYet}
               </div>
             </div>
           )}
@@ -237,9 +246,6 @@ export function StudioSidebar({
                 )}
                 <span>{t.studio.incidentNarrative}</span>
               </div>
-              <Badge variant="amber" className="text-[10px] py-0 px-1.5">
-                {t.studio.aiInput}
-              </Badge>
             </div>
 
             {openSections.narrative && (
@@ -252,30 +258,42 @@ export function StudioSidebar({
                     placeholder={t.studio.narrativePlaceholder}
                     className="w-full min-h-[180px] text-xs rounded-md border border-zinc-200 bg-white p-2.5 pb-9 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-900 resize-y"
                   />
+                  {/* Record/stop button: a labelled pill, red with a stop square and timer while recording */}
                   <button
                     type="button"
-                    onClick={onToggleRecording}
+                    onClick={handleToggleRecording}
                     disabled={isTranscribing}
+                    aria-pressed={isRecording}
                     className={cn(
-                      'absolute right-2 bottom-2 p-1.5 rounded-full transition-colors disabled:opacity-60',
+                      'absolute right-2 bottom-2 h-7 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-xs',
                       isRecording
-                        ? 'bg-red-600 text-white animate-pulse'
-                        : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                        ? 'bg-red-600 text-white hover:bg-red-700'
+                        : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900'
                     )}
                     title={
                       isTranscribing
-                        ? 'Transcribing…'
+                        ? t.studio.transcribing
                         : isRecording
-                          ? 'Stop speech recording'
-                          : 'Record voice transcript with Whisper'
+                          ? 'Stop recording and add the transcript'
+                          : 'Record your narrative by voice'
                     }
                   >
                     {isTranscribing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        {t.studio.transcribing}
+                      </>
                     ) : isRecording ? (
-                      <MicOff className="w-3.5 h-3.5" />
+                      <>
+                        <Square className="w-2.5 h-2.5 fill-current" />
+                        {t.studio.stopDictation}
+                        <span className="font-mono tabular-nums font-medium opacity-90">{elapsedLabel}</span>
+                      </>
                     ) : (
-                      <Mic className="w-3.5 h-3.5" />
+                      <>
+                        <Mic className="w-3.5 h-3.5" />
+                        {t.studio.dictate}
+                      </>
                     )}
                   </button>
                 </div>

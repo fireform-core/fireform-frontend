@@ -33,7 +33,6 @@ export function App() {
   const {
     activeTab,
     setActiveTab,
-    templates,
     modelDownload,
     modelDownloadController,
     notification,
@@ -42,7 +41,6 @@ export function App() {
   } = useStore(s => ({
     activeTab: s.activeTab,
     setActiveTab: s.setActiveTab,
-    templates: s.templates,
     modelDownload: s.modelDownload,
     modelDownloadController: s.modelDownloadController,
     notification: s.notification,
@@ -149,7 +147,7 @@ export function App() {
                 className={cn(
                   'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none',
                   isActive
-                    ? 'bg-white text-zinc-950 font-semibold shadow-xs border border-zinc-200/80'
+                    ? 'bg-white text-zinc-950 shadow-xs border border-zinc-200/80'
                     : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
                 )}
               >
@@ -174,7 +172,7 @@ export function App() {
             <span
               className={cn(
                 'w-1.5 h-1.5 rounded-full',
-                backend.status === 'connected' && 'bg-emerald-500 animate-pulse',
+                backend.status === 'connected' && 'bg-emerald-500',
                 backend.status === 'degraded' && 'bg-amber-500',
                 backend.status === 'disconnected' && 'bg-red-500'
               )}
@@ -184,9 +182,6 @@ export function App() {
             </span>
           </div>
 
-          <div className="text-[11px] font-mono text-zinc-400">
-            <span>{templates.length} {templates.length === 1 ? t.nav.template : t.nav.templates}</span>
-          </div>
         </div>
       </header>
       {modelDownload && modelDownload.status !== 'cancelled' && (
