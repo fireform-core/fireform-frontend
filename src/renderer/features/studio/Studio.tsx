@@ -60,6 +60,7 @@ export function Studio() {
 
   // Filler state
   const selectedLLM = useStore(s => s.selectedLLM)
+  const language = useStore(s => s.language)
   const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
   const [includeProfileContext, setIncludeProfileContext] = useState(false)
 
@@ -409,6 +410,7 @@ export function Studio() {
         provider: selectedLLM.provider,
         model: selectedLLM.model,
         ...(profileId ? { profile_id: profileId } : {}),
+        language,
       })
 
       const outPath = typeof res?.output_pdf_path === 'string' ? res.output_pdf_path : ''
