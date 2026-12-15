@@ -21,9 +21,9 @@ Please describe the tests that you ran to verify your changes. Provide instructi
 - [ ] Test B
 
 **Test Configuration**:
-* Python version:
-* Docker/Compose version:
 * OS:
+* Node.js version:
+* Backend: (bundled, or FireForm repo at commit ...)
 
 ## Checklist:
 

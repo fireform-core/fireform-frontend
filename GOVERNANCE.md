@@ -37,4 +37,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed instructions.
 
 ## Questions?
 
-Open a [Discussion](https://github.com/fireform-core/FireForm/discussions) or reach out on [Discord](https://discord.gg/nBv5b6kF68).
+Open a [Discussion](https://github.com/fireform-core/FireForm/discussions) or reach out on [Discord](https://discord.gg/GjTvNXTrzP).

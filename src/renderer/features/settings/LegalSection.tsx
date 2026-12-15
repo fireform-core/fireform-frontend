@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Scale } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { useTranslation } from '../../lib/i18n'
 
 // Repository URL confirmed by maintainers (from package.json "repository" field).
 const REPO_URL = 'https://github.com/fireform-core/fireform-frontend'
@@ -82,6 +83,7 @@ function LegalBlock({ children }: { children: React.ReactNode }) {
 }
 
 function LegalContent() {
+  const { t } = useTranslation()
   return (
     <div className="space-y-0">
 
@@ -230,15 +232,19 @@ function LegalContent() {
 
         {/* ── About FireForm ────────────────────────────────────────── */}
         <LegalBlock>
-          <LegalSubheading>About FireForm</LegalSubheading>
+          <LegalSubheading>{t.settings.aboutHeading}</LegalSubheading>
           <p className="text-sm text-zinc-700 leading-relaxed">
-            FireForm is a desktop Electron and React application for building
-            and filling structured forms, with PDF preview and template
-            management.
+            {t.settings.aboutDescription}
+          </p>
+          <p className="text-sm text-zinc-600 leading-relaxed mt-1.5">
+            {t.settings.aboutPrivacy}
+          </p>
+          <p className="text-sm text-zinc-500 leading-relaxed mt-1.5">
+            {t.settings.aboutHistory}
           </p>
           <p className="mt-2.5">
             <ExternalLink href={`${REPO_URL}/blob/main/README.md`}>
-              View README
+              {t.settings.viewReadme}
             </ExternalLink>
           </p>
         </LegalBlock>

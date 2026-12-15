@@ -1,39 +1,31 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: ''
-labels: ''
-assignees: ''
-
----
-
----
-name: 🐛 Bug Report
-about: Create a report to help us improve FireForm.
+about: Report a problem with the FireForm desktop app.
 title: "[BUG]: <Short Description>"
 labels: bug
 assignees: ''
 
 ---
 
-## ⚡️ Describe the Bug
-A clear and concise description of what the bug is.
+## Describe the bug
+What went wrong.
 
-## 👣 Steps to Reproduce
+## Steps to reproduce
 1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+2. Click on '...'
+3. See error
 
-## 📉 Expected Behavior
-A clear and concise description of what you expected to happen.
+## Expected behavior
+What you expected to happen.
 
-## 🖥️ Environment Information
-- **OS:** (e.g. Ubuntu 22.04, MacOS M2)
-- **Docker/Compose Version:** - **Ollama Model used:** (e.g. Mistral-7b)
+## Environment
+- **OS:** (e.g. Windows 11, macOS 15 on Apple Silicon, Ubuntu 24.04)
+- **FireForm version:** (packaged release, e.g. v1.1.2, or `npm run dev` at commit ...)
+- **AI provider and model:** (e.g. Ollama with qwen2.5:3b)
+- **Backend:** (bundled with the packaged app, or started from the FireForm repo with `make fireform`)
 
-## 📸 Screenshots/Logs
-If applicable, add screenshots or paste the error logs from the terminal here.
+## Screenshots or logs
+If applicable, add screenshots, DevTools console output, or the app's log files.
 
-## 🕵️ Possible Fix
-(Optional) If you have an idea of what’s causing the issue.
+## Possible fix
+(Optional) If you have an idea of what is causing the issue.

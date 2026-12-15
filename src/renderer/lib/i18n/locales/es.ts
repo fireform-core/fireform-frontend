@@ -53,6 +53,11 @@ export const es: Translations = {
     legalInfo: 'Información legal y licencias',
     legalInfoDesc: 'Licencia MIT, colaboradores, dependencias de terceros y código de conducta.',
     viewLegal: 'Ver aviso legal',
+    aboutHeading: 'Acerca de FireForm',
+    aboutDescription: 'FireForm es una aplicación de escritorio de código abierto y local para equipos de primera respuesta. Describa un incidente una sola vez, por escrito o por voz, y FireForm llena sus formularios PDF a partir de esa descripción. Usted revisa cada formulario antes de usarlo.',
+    aboutPrivacy: 'De forma predeterminada, FireForm se ejecuta en su computadora con un modelo de IA local a través de Ollama. Si agrega una clave de API de Gemini, OpenAI o Anthropic y elige ese proveedor, el texto del incidente se envía a ese proveedor. Las consultas de clima y direcciones se hacen en línea.',
+    aboutHistory: 'FireForm nació en el hackathon Reboot the Earth, organizado por las Naciones Unidas y UC Santa Cruz, donde ganó el primer lugar. La Digital Public Goods Alliance lo reconoce como Bien Público Digital.',
+    viewReadme: 'Ver README',
   },
   studio: {
     templateBuilder: 'Constructor de Plantillas',

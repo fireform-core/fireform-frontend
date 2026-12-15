@@ -1,8 +1,6 @@
-# Legal — FireForm Frontend
+# Legal — FireForm desktop app
 
-This document summarizes the legal information, ownership, licensing terms, and attributions for the FireForm frontend application, matching the in-app **Settings → Legal** section.
-
-All statements are sourced directly from repository files and maintainer determinations. Links point to canonical project files and sources.
+Licensing, governance and attributions for the FireForm desktop app. This page matches the in-app **Settings → Legal** section.
 
 ---
 
@@ -10,13 +8,13 @@ All statements are sourced directly from repository files and maintainer determi
 
 The repository license notice states: **Copyright (c) 2026 FireForm**.
 
-The FireForm frontend application is distributed under the terms of the **MIT License**.
+The FireForm desktop app is distributed under the terms of the **MIT License**.
 
 - **Application & Assets:** The application and its associated assets have no separate licensing terms; they are covered by the MIT license used across the repository and organization.
 - **Terms Summary:** Under the MIT License, permission is granted, free of charge, to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software and associated assets, subject to retaining the copyright notice and permission notice.
 - **Warranty Disclaimer:** The software is provided "as is", without warranty of any kind, express or implied.
 
-📄 [View full MIT License](../LICENSE)
+[View full MIT License](../LICENSE)
 
 ---
 
@@ -37,8 +35,8 @@ FireForm follows a three-role community governance model as documented in `GOVER
 
 > **Note:** Governance roles describe community management and maintenance responsibilities; they do not establish legal intellectual-property ownership.
 
-📄 [View GOVERNANCE.md](../GOVERNANCE.md)
-👥 [View all contributors on GitHub](https://github.com/fireform-core/fireform-frontend/graphs/contributors)
+[View GOVERNANCE.md](../GOVERNANCE.md)  
+[View all contributors on GitHub](https://github.com/fireform-core/fireform-frontend/graphs/contributors)
 
 ---
 
@@ -58,7 +56,7 @@ FireForm bundles open-source libraries. The table below lists the seven direct r
 
 > **Scope Note:** This list covers direct runtime dependencies only. It does not include transitive (indirect) dependencies or development dependencies.
 
-📄 [View package.json](../package.json)
+[View package.json](../package.json)
 
 ---
 
@@ -70,15 +68,19 @@ FireForm is committed to providing a welcoming, harassment-free community. All p
 - **Guidelines:** Community Impact Guidelines were inspired by Mozilla's code of conduct enforcement ladder.
 - **Reporting:** Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to **fireformcore@protonmail.com**.
 
-📄 [View full Code of Conduct](../CODE_OF_CONDUCT.md)
+[View full Code of Conduct](../CODE_OF_CONDUCT.md)
 
 ---
 
 ## About FireForm
 
-FireForm is a desktop Electron and React application for building and filling structured forms, with PDF preview and template management.
+FireForm is an open-source, local-first desktop app for first responders. Describe an incident once, typed or dictated, and FireForm fills your PDF forms from it. You review every form before you use it.
 
-📄 [View README](../README.md)
+By default, FireForm runs on your computer with a local AI model through Ollama. If you add an API key for Gemini, OpenAI or Anthropic and choose that provider, your incident text is sent to that provider. Weather and address lookups are online.
+
+FireForm started at the Reboot the Earth hackathon, hosted by the United Nations and UC Santa Cruz, where it won 1st place. It is recognized as a Digital Public Good by the [Digital Public Goods Alliance](https://fireform-core.github.io/fireform-website/dpg.html).
+
+[View README](../README.md)
 
 ---
 

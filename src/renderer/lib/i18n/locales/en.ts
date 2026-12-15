@@ -51,6 +51,11 @@ export const en = {
     legalInfo: 'Legal & Licenses',
     legalInfoDesc: 'MIT License, contributors, third-party dependencies, and code of conduct.',
     viewLegal: 'View legal notice',
+    aboutHeading: 'About FireForm',
+    aboutDescription: 'FireForm is an open-source, local-first desktop app for first responders. Describe an incident once, typed or dictated, and FireForm fills your PDF forms from it. You review every form before you use it.',
+    aboutPrivacy: 'By default, FireForm runs on your computer with a local AI model through Ollama. If you add an API key for Gemini, OpenAI or Anthropic and choose that provider, your incident text is sent to that provider. Weather and address lookups are online.',
+    aboutHistory: 'FireForm started at the Reboot the Earth hackathon, hosted by the United Nations and UC Santa Cruz, where it won 1st place. It is recognized as a Digital Public Good by the Digital Public Goods Alliance.',
+    viewReadme: 'View README',
   },
   studio: {
     templateBuilder: 'Template Builder',

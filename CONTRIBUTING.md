@@ -1,6 +1,6 @@
-# Contributing to FireForm Frontend
+# Contributing to the FireForm desktop app
 
-Thanks for taking the time to help out. FireForm exists to cut the paperwork load on firefighters and other emergency crews, and the desktop app is the part responders actually touch so every fix here lands in front of real users.
+Thanks for taking the time to help out. FireForm exists to cut the paperwork load on firefighters and other emergency crews, and the desktop app is the part responders actually use, so every fix here reaches the people using it.
 
 This repository holds the Electron desktop client only. The API, the local speech-to-text service, and the LLM pieces live in the main [FireForm](https://github.com/fireform-core/FireForm) repo and run separately.
 
@@ -8,11 +8,11 @@ This repository holds the Electron desktop client only. The API, the local speec
 
 ### Filing a bug
 
-Search the [open issues](https://github.com/fireform-core/fireform-frontend/issues) first chances are someone's already hit it. If not, open one and tell us:
+Search the [open issues](https://github.com/fireform-core/fireform-frontend/issues) first; someone may have already reported it. If not, open one and tell us:
 
 - What you did, step by step, so we can reproduce it.
 - What you expected versus what actually happened.
-- Your OS and how you launched the app (`npm start` vs. a packaged build).
+- Your OS and how you launched the app (`npm run dev` or a packaged build).
 - A screenshot or the DevTools console output, if there's an error.
 
 Since the app talks to a separate backend, mention whether the API was running and how you started it. A UI bug and a "backend wasn't up" bug look identical from the window.
@@ -24,7 +24,7 @@ Open an issue describing the idea, what problem it solves for someone on a callo
 ### Pull requests
 
 1. Fork the repo and branch off `main`.
-2. Keep the change focused one fix or feature per PR is far easier to review.
+2. Keep the change focused: one fix or feature per PR is far easier to review.
 3. Run the app and click through the flow you touched before pushing (see below).
 4. Write a PR description that says what changed and why, and link the issue it closes.
 
@@ -61,9 +61,9 @@ Work off your own fork and open PRs back to the main repo.
 
 When you're done, push to your fork (`git push origin your-branch-name`) and open a PR against `fireform-core/fireform-frontend`'s `main`.
 
-The backend lives in a separate repo [fireform-core/FireForm](https://github.com/fireform-core/FireForm) which you'll clone too if you need the API running locally (see Local Setup).
+The backend lives in a separate repo, [fireform-core/FireForm](https://github.com/fireform-core/FireForm), which you'll clone too if you need the API running locally.
 
-In development the app does **not** spawn a backend it assumes one is already running. Start the API and the local services from the main FireForm repo (the `make fireform` target there brings up Docker). Without it the window loads, but anything that calls the API will fail.
+In development the app does **not** start a backend; it assumes one is already running. Start the API and the local services from the main FireForm repo (the `make fireform` target there brings up Docker). Without it the window loads, but anything that calls the API will fail.
 
 ## Style
 

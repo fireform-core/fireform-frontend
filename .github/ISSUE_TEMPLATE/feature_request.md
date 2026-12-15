@@ -1,38 +1,26 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: ''
-assignees: ''
-
----
-
----
-name: 🚀 Feature Request
-about: Suggest an idea or a new capability for FireForm.
+about: Suggest an idea or a new capability for the FireForm desktop app.
 title: "[FEAT]: <Short Description>"
 labels: enhancement
 assignees: ''
 
 ---
 
-## 📝 Description
-A clear and concise description of what the feature is. 
+## Description
+What the feature is.
 
-## 💡 Rationale
-Why is this needed? (e.g., "Cal Fire requires a specific field for brush clearance that isn't in our master schema.")
+## Rationale
+Why is this needed? (e.g. "CAL FIRE requires a field for brush clearance that our template doesn't have.")
 
-## 🛠️ Proposed Solution
-A brief sketch of how we might implement this. 
-- [ ] Logic change in `src/`
-- [ ] Update to `requirements.txt`
-- [ ] New prompt for Mistral/Ollama
+## Proposed solution
+A brief sketch of how it could work. UI mockups or sketches help.
 
-## ✅ Acceptance Criteria
+## Acceptance criteria
 How will we know this is finished?
-- [ ] Feature works in Docker container.
-- [ ] Documentation updated in `docs/`.
-- [ ] JSON output validates against the schema.
+- [ ] Feature works in a packaged build and in `npm run dev`.
+- [ ] Documentation updated (README or `docs/`) if needed.
+- [ ] English and Spanish strings added for any new UI text.
 
-## 📌 Additional Context
-Add any other screenshots, links to fire department forms, or research here.
+## Additional context
+Screenshots, links to the forms involved, or related issues in the [backend repo](https://github.com/fireform-core/FireForm).
