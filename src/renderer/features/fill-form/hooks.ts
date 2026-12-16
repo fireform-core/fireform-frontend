@@ -248,12 +248,23 @@ export function useSpeechRecording(
 
     // Fallback: batch REST transcription
     const recorder = mediaRecorderRef.current
-    const chunks = recordedChunksRef.current
     const mimeType = recorder?.mimeType || 'audio/webm'
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>(resolve => {
+        const handleStop = () => resolve()
 
+        recorder.addEventListener('stop', handleStop, { once: true })
+
+        try {
+          recorder.stop()
+        } catch {
+          recorder.removeEventListener('stop', handleStop)
+          resolve()
+        }
+      })
+    }
+    const blob = new Blob(recordedChunksRef.current, { type: mimeType })
     cleanupAudio()
-
-    const blob = new Blob(chunks, { type: mimeType })
     if (!blob.size) {
       setSttState('idle')
       setSttStatus('Nothing recorded.')
