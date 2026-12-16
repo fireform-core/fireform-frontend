@@ -43,7 +43,10 @@ export function DocumentViewer({
   // Fill animation preference lives in Settings (localStorage key
   // 'ff-animations', read at fill time so a Settings change applies
   // without a reload).
-  const [filledFadeReady, setFilledFadeReady] = useState(false)
+  // Starts true: only a new fill hides the filled layer to fade it in. On a
+  // remount (switching pages and back) no fill runs, so a false start left
+  // both layers hidden and the viewer blank.
+  const [filledFadeReady, setFilledFadeReady] = useState(true)
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches

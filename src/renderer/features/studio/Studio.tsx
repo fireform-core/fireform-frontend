@@ -27,8 +27,8 @@ export function Studio() {
     upsertTemplate,
     activeTemplateId,
     setActiveTemplateId,
-    selectedFieldKey,
-    setSelectedFieldKey,
+    selectedFieldId,
+    setSelectedFieldId,
     setPreviewPath,
     narrativeText,
     setNarrativeText,
@@ -38,8 +38,8 @@ export function Studio() {
     upsertTemplate: s.upsertTemplate,
     activeTemplateId: s.activeTemplateId,
     setActiveTemplateId: s.setActiveTemplateId,
-    selectedFieldKey: s.selectedFieldKey,
-    setSelectedFieldKey: s.setSelectedFieldKey,
+    selectedFieldId: s.selectedFieldId,
+    setSelectedFieldId: s.setSelectedFieldId,
     setPreviewPath: s.setPreviewPath,
     narrativeText: s.narrativeText,
     setNarrativeText: s.setNarrativeText,
@@ -83,17 +83,16 @@ export function Studio() {
     setDraft({ fieldsEdited: true })
     rowEdits.addRow()
   }
-  const removeRow = (index: number) => {
+  const removeRow = (id: string) => {
     setDraft({ fieldsEdited: true })
-    rowEdits.removeRow(index)
-  }
-  const updateRow = (index: number, updates: Partial<FieldRow>) => {
-    setDraft({ fieldsEdited: true })
-    // Selection is by name, so follow the selected row when Field Properties renames it
-    if (updates.name !== undefined && fieldRows[index]?.name === selectedFieldKey) {
-      setSelectedFieldKey(updates.name)
+    if (selectedFieldId === id) {
+      setSelectedFieldId(null)
     }
-    rowEdits.updateRow(index, updates)
+    rowEdits.removeRowById(id)
+  }
+  const updateRow = (id: string, updates: Partial<FieldRow>) => {
+    setDraft({ fieldsEdited: true })
+    rowEdits.updateRowById(id, updates)
   }
 
   // Hook for voice transcription
@@ -176,6 +175,7 @@ export function Studio() {
           resetRows()
         }
       }
+      setSelectedFieldId(null)
       setSelectedFile(null)
       setDraft({ fieldsEdited: false, pdfChanged: false, descriptionEdited: false, seededTemplateId: activeTemplate.id })
     } else if (!activeTemplate && seededTemplateId !== null) {
@@ -184,6 +184,7 @@ export function Studio() {
       setUploadedPdfPath(null)
       setFilledOutputPath(null)
       resetRows()
+      setSelectedFieldId(null)
       setSelectedFile(null)
       setDraft({ fieldsEdited: false, pdfChanged: false, descriptionEdited: false, seededTemplateId: null })
     }
@@ -477,8 +478,8 @@ export function Studio() {
           onAddField={addRow}
           onRemoveField={removeRow}
           onUpdateField={updateRow}
-          selectedFieldKey={selectedFieldKey}
-          onSelectField={setSelectedFieldKey}
+          selectedFieldId={selectedFieldId}
+          onSelectField={setSelectedFieldId}
           onMakeFillable={handleMakeFillable}
           isMakeFillableLoading={isMakeFillableLoading}
           onRegisterTemplate={activeTemplate ? handleSaveTemplate : handleRegisterTemplate}

@@ -10,74 +10,62 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Badge } from '../../components/ui/badge'
 import { cn } from '../../lib/utils'
-import { useTranslation } from '../../lib/i18n'
-
-const FIELD_LABELS_ES: Record<string, string> = {
-  temperature_2m: 'Temperatura (2 m)',
-  apparent_temperature: 'Temperatura Aparente',
-  relative_humidity_2m: 'Humedad Relativa',
-  precipitation: 'Precipitación',
-  precipitation_probability: 'Probabilidad de Precipitación',
-  rain: 'Lluvia',
-  wind_speed_10m: 'Velocidad del Viento (10 m)',
-  wind_direction_10m: 'Dirección del Viento (10 m)',
-  soil_temperature_0cm: 'Temperatura del Suelo',
-}
+import { useTranslation, type Translations } from '../../lib/i18n'
 
 // ─── Field catalogue ────────────────────────────────────────────────────────
 
 const FIELD_CATALOGUE = [
   {
     key: 'temperature_2m',
-    label: 'Temperature (2 m)',
+    labelKey: 'temp2m',
     unit: '°C',
     description: 'Air temperature at 2 m above ground',
   },
   {
     key: 'apparent_temperature',
-    label: 'Apparent Temperature',
+    labelKey: 'apparentTemp',
     unit: '°C',
     description: 'Felt-like temperature (wind chill / heat index)',
   },
   {
     key: 'relative_humidity_2m',
-    label: 'Relative Humidity',
+    labelKey: 'relHumidity',
     unit: '%',
     description: 'Relative humidity at 2 m',
   },
   {
     key: 'precipitation',
-    label: 'Precipitation',
+    labelKey: 'precipitation',
     unit: 'mm',
     description: 'Total precipitation (rain + snow)',
   },
   {
     key: 'precipitation_probability',
-    label: 'Precipitation Probability',
+    labelKey: 'precipProb',
     unit: '%',
     description: 'Probability of precipitation',
   },
   {
     key: 'rain',
-    label: 'Rain',
+    labelKey: 'rain',
     unit: 'mm',
     description: 'Rain from large-scale weather',
   },
   {
     key: 'wind_speed_10m',
-    label: 'Wind Speed (10 m)',
+    labelKey: 'windSpeed',
     unit: 'km/h',
     description: 'Wind speed at 10 m above ground',
   },
   {
     key: 'wind_direction_10m',
-    label: 'Wind Direction (10 m)',
+    labelKey: 'windDir',
     unit: '°',
     description: 'Wind direction at 10 m',
   },
   {
     key: 'soil_temperature_0cm',
-    label: 'Soil Temperature',
+    labelKey: 'soilTemp',
     unit: '°C',
     description: 'Soil temperature at the surface',
   },
@@ -97,25 +85,22 @@ interface WeatherResult {
 function serializeWeatherData(
   data: WeatherResult,
   activeFields: Array<(typeof FIELD_CATALOGUE)[number]>,
-  language: string = 'en'
+  tw: Translations['weather']
 ): string {
-  const isEs = language === 'es'
   if (!data.hourly || !Array.isArray(data.hourly.time)) {
-    return isEs ? 'No se devolvieron datos horarios.' : 'No hourly data returned.'
+    return tw.noData
   }
 
   const times = data.hourly.time
-  let text = isEs
-    ? `Latitud: ${data.latitude}, Longitud: ${data.longitude}\n`
-    : `Latitude: ${data.latitude}, Longitude: ${data.longitude}\n`
-  text += isEs ? `Métricas horarias registradas:\n` : `Recorded hourly metrics:\n`
+  let text = `${tw.latitude}: ${data.latitude}, ${tw.longitude}: ${data.longitude}\n`
+  text += `${tw.recordedHourlyMetrics}\n`
 
   times.forEach((t: string, idx: number) => {
     const formattedTime = t.replace('T', ' ')
     const values = activeFields
       .map(f => {
         const val = (data.hourly?.[f.key] as (number | null)[])?.[idx]
-        const label = isEs ? (FIELD_LABELS_ES[f.key] || f.label) : f.label
+        const label = tw[f.labelKey]
         if (val === null || val === undefined) return `${label}: N/A`
         return `${label}: ${val} ${f.unit}`
       })
@@ -142,8 +127,7 @@ export function WeatherModal({
   initialLatitude,
   initialLongitude,
 }: WeatherModalProps) {
-  const { t, language } = useTranslation()
-  const isEs = language === 'es'
+  const { t } = useTranslation()
   const [latitude, setLatitude] = useState(initialLatitude ? String(initialLatitude) : '')
   const [longitude, setLongitude] = useState(initialLongitude ? String(initialLongitude) : '')
   const [startDate, setStartDate] = useState('')
@@ -231,7 +215,7 @@ export function WeatherModal({
 
   function handleAgree() {
     if (result) {
-      const serialized = serializeWeatherData(result, activeFields, language)
+      const serialized = serializeWeatherData(result, activeFields, t.weather)
       onAgree(serialized)
       onClose()
     }
@@ -373,7 +357,7 @@ export function WeatherModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 {FIELD_CATALOGUE.map(field => {
                   const isChecked = selected.has(field.key)
-                  const label = isEs ? (FIELD_LABELS_ES[field.key] || field.label) : field.label
+                  const label = t.weather[field.labelKey]
                   return (
                     <label
                       key={field.key}
@@ -450,7 +434,7 @@ export function WeatherModal({
                     <tr>
                       <th className="p-2">{t.weather.timestamp}</th>
                       {activeFields.map(f => {
-                        const label = isEs ? (FIELD_LABELS_ES[f.key] || f.label) : f.label
+                        const label = t.weather[f.labelKey]
                         return (
                           <th key={f.key} className="p-2 whitespace-nowrap">
                             {label} ({f.unit})
