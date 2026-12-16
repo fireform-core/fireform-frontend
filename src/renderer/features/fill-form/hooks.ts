@@ -45,7 +45,8 @@ export function useSpeechRecording(
   const [sttState, setSttState] = useState<SttState>('idle')
   const [sttStatus, setSttStatus] = useState('')
   const [interimTranscript, setInterimTranscript] = useState('')
-
+  const sessionIdRef = useRef(0)
+  const isMountedRef = useRef(true)
   const onInterimRef = useRef(options?.onInterim)
   useEffect(() => {
     onInterimRef.current = options?.onInterim
@@ -60,6 +61,7 @@ export function useSpeechRecording(
   const isPausedRef = useRef(false)
   const isStreamingRef = useRef(false)
   const finalReceivedRef = useRef(false)
+  const isTranscriptionCompletedRef = useRef(false)
 
   const cleanupAudio = useCallback(() => {
     if (processorRef.current) {
@@ -94,31 +96,43 @@ export function useSpeechRecording(
   }, [])
 
   const start = useCallback(async () => {
+    if (!isMountedRef.current) return
+    const sessionId = ++sessionIdRef.current
     cleanupAudio()
-
+    const isSessionActive = () =>
+      isMountedRef.current && sessionIdRef.current === sessionId
     if (!navigator.mediaDevices?.getUserMedia) {
       setSttStatus('Microphone capture not available.')
       return
     }
 
     // Check before asking for the microphone, so nobody records a memo that cannot be transcribed.
-    if (!(await fetchVoiceAvailable())) {
+    const voiceAvailable = await fetchVoiceAvailable()
+    if (!isSessionActive()) return
+    if (!voiceAvailable) {
       setSttStatus('Voice input is not available here yet. Type the narrative instead.')
       return
     }
-
+    let stream: MediaStream
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       })
     } catch {
-      setSttStatus('Microphone permission denied.')
+      if (isSessionActive()) {
+        setSttStatus('Microphone permission denied.')
+      }
       return
     }
-
+    if (!isSessionActive()) {
+      stream.getTracks().forEach(track => track.stop())
+      return
+    }
+    streamRef.current = stream
     setInterimTranscript('')
     recordedChunksRef.current = []
     finalReceivedRef.current = false
+    isTranscriptionCompletedRef.current = false
     isPausedRef.current = false
     isStreamingRef.current = false
 
@@ -138,19 +152,27 @@ export function useSpeechRecording(
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
 
-      ws.onopen = () => { isStreamingRef.current = true }
-
+      ws.onopen = () => {
+        if (sessionIdRef.current !== sessionId || isTranscriptionCompletedRef.current) return
+        isStreamingRef.current = true
+      }
       ws.onmessage = event => {
+        if (
+          sessionIdRef.current !== sessionId ||
+          isTranscriptionCompletedRef.current
+        ) return
         try {
           const data = JSON.parse(event.data as string)
-          const incomingText = ((data.text ?? data.transcript ?? '') as string).replace(/\s+/g, ' ').trim()
-
+          const incomingText = ((data.text ?? data.transcript ?? '') as string)
+            .replace(/\s+/g, ' ')
+            .trim()
           if (data.type === 'interim') {
             if (incomingText) {
               setInterimTranscript(incomingText)
               onInterimRef.current?.(incomingText)
             }
           } else if (data.type === 'final') {
+            isTranscriptionCompletedRef.current = true
             finalReceivedRef.current = true
             setInterimTranscript(incomingText)
             onTranscribed(incomingText)
@@ -166,9 +188,18 @@ export function useSpeechRecording(
           }
         } catch { /* non-JSON frame */ }
       }
+      ws.onerror = () => {
+        if (sessionIdRef.current !== sessionId) return
+        isStreamingRef.current = false
+      }
+      ws.onclose = () => {
+        if (wsRef.current === ws) {
+          wsRef.current = null
+        }
 
-      ws.onerror = () => { isStreamingRef.current = false }
-      ws.onclose = () => { isStreamingRef.current = false }
+        if (sessionIdRef.current !== sessionId) return
+        isStreamingRef.current = false
+      }
     } catch { isStreamingRef.current = false }
 
     // 3. Web Audio API: capture mono 16kHz PCM and pipe to WebSocket
@@ -219,6 +250,7 @@ export function useSpeechRecording(
   }, [sttState])
 
   const stop = useCallback(async () => {
+    const sessionId = sessionIdRef.current
     setSttStatus('Finishing capture…')
     setSttState('transcribing')
 
@@ -227,17 +259,27 @@ export function useSpeechRecording(
 
     if (wasStreaming && ws) {
       try { ws.send(JSON.stringify({ action: 'stop' })) } catch { /* ignore */ }
-
-      // Wait up to 5 s for the final frame
+      // Wait up to 5 s for the final frame or WebSocket closure.
       await new Promise<void>(resolve => {
-        const interval = setInterval(() => {
-          if (finalReceivedRef.current || !wsRef.current) {
-            clearInterval(interval)
-            resolve()
+        let settled = false
+        let interval: ReturnType<typeof setInterval>
+        let timeout: ReturnType<typeof setTimeout>
+        const finish = () => {
+          if (settled) return
+          settled = true
+          clearInterval(interval)
+          clearTimeout(timeout)
+          resolve()
+        }
+        interval = setInterval(() => {
+          if (finalReceivedRef.current || wsRef.current !== ws) {
+            finish()
           }
         }, 100)
-        setTimeout(() => { clearInterval(interval); resolve() }, 5000)
+
+        timeout = setTimeout(finish, 5000)
       })
+      if (sessionIdRef.current !== sessionId) return
 
       if (finalReceivedRef.current) {
         cleanupAudio()
@@ -247,13 +289,26 @@ export function useSpeechRecording(
     }
 
     // Fallback: batch REST transcription
+    isTranscriptionCompletedRef.current = true
     const recorder = mediaRecorderRef.current
-    const chunks = recordedChunksRef.current
     const mimeType = recorder?.mimeType || 'audio/webm'
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>(resolve => {
+        const handleStop = () => resolve()
 
+        recorder.addEventListener('stop', handleStop, { once: true })
+
+        try {
+          recorder.stop()
+        } catch {
+          recorder.removeEventListener('stop', handleStop)
+          resolve()
+        }
+      })
+    }
+    if (sessionIdRef.current !== sessionId) return
+    const blob = new Blob(recordedChunksRef.current, { type: mimeType })
     cleanupAudio()
-
-    const blob = new Blob(chunks, { type: mimeType })
     if (!blob.size) {
       setSttState('idle')
       setSttStatus('Nothing recorded.')
@@ -262,18 +317,29 @@ export function useSpeechRecording(
 
     try {
       const text = await transcribeAudio(blob)
+      if (sessionIdRef.current !== sessionId) return
       const clean = (text || '').replace(/\s+/g, ' ').trim()
       onTranscribed(clean)
       setSttStatus(clean ? 'Transcription added.' : 'No speech detected.')
     } catch (e: unknown) {
+      if (sessionIdRef.current !== sessionId) return
       setSttStatus(`Transcription failed: ${(e as Error).message}`)
     }
     cleanupAudio()
     setSttState('idle')
   }, [cleanupAudio, onTranscribed])
 
-  useEffect(() => () => { cleanupAudio() }, [cleanupAudio])
+  useEffect(() => {
+    isMountedRef.current = true
 
+    return () => {
+      isMountedRef.current = false
+      // Invalidate pending async start() calls on unmount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      sessionIdRef.current++
+      cleanupAudio()
+    }
+  }, [cleanupAudio])
   return {
     sttState,
     sttStatus,
