@@ -45,7 +45,8 @@ export function useSpeechRecording(
   const [sttState, setSttState] = useState<SttState>('idle')
   const [sttStatus, setSttStatus] = useState('')
   const [interimTranscript, setInterimTranscript] = useState('')
-
+  const sessionIdRef = useRef(0)
+  const isMountedRef = useRef(true)
   const onInterimRef = useRef(options?.onInterim)
   useEffect(() => {
     onInterimRef.current = options?.onInterim
@@ -94,28 +95,39 @@ export function useSpeechRecording(
   }, [])
 
   const start = useCallback(async () => {
+    if (!isMountedRef.current) return
+    const sessionId = ++sessionIdRef.current
     cleanupAudio()
-
+    const isSessionActive = () =>
+      isMountedRef.current && sessionIdRef.current === sessionId
     if (!navigator.mediaDevices?.getUserMedia) {
       setSttStatus('Microphone capture not available.')
       return
     }
 
     // Check before asking for the microphone, so nobody records a memo that cannot be transcribed.
-    if (!(await fetchVoiceAvailable())) {
+    const voiceAvailable = await fetchVoiceAvailable()
+    if (!isSessionActive()) return
+    if (!voiceAvailable) {
       setSttStatus('Voice input is not available here yet. Type the narrative instead.')
       return
     }
-
+    let stream: MediaStream
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       })
     } catch {
-      setSttStatus('Microphone permission denied.')
+      if (isSessionActive()) {
+        setSttStatus('Microphone permission denied.')
+      }
       return
     }
-
+    if (!isSessionActive()) {
+      stream.getTracks().forEach(track => track.stop())
+      return
+    }
+    streamRef.current = stream
     setInterimTranscript('')
     recordedChunksRef.current = []
     finalReceivedRef.current = false
@@ -283,8 +295,17 @@ export function useSpeechRecording(
     setSttState('idle')
   }, [cleanupAudio, onTranscribed])
 
-  useEffect(() => () => { cleanupAudio() }, [cleanupAudio])
+  useEffect(() => {
+    isMountedRef.current = true
 
+    return () => {
+      isMountedRef.current = false
+      // Invalidate pending async start() calls on unmount.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      sessionIdRef.current++
+      cleanupAudio()
+    }
+  }, [cleanupAudio])
   return {
     sttState,
     sttStatus,
