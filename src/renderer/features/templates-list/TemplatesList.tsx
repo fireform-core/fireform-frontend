@@ -391,35 +391,35 @@ export function TemplatesList() {
           }}
         >
           <div
-            className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl"
+            className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-xl bg-white p-5 shadow-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="template-description-title"
           >
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded bg-zinc-100 flex items-center justify-center text-zinc-700">
-                  <Info className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3
-                    id="template-description-title"
-                    className="text-sm font-semibold text-zinc-900"
-                  >
-                    {t.templatesList.templateDescriptionTitle}
-                  </h3>
-                  <p className="text-[10px] text-zinc-500">
-                    {selectedDescription.name}
-                  </p>
-                </div>
+            <div className="flex items-center gap-2 mb-3 shrink-0">
+              <div className="w-7 h-7 rounded bg-zinc-100 flex items-center justify-center text-zinc-700">
+                <Info className="w-4 h-4" />
               </div>
+              <div className="min-w-0">
+                <h3
+                  id="template-description-title"
+                  className="text-sm font-semibold text-zinc-900"
+                >
+                  {t.templatesList.templateDescriptionTitle}
+                </h3>
+                <p className="text-[10px] text-zinc-500 truncate">
+                  {selectedDescription.name}
+                </p>
+              </div>
+            </div>
 
-              <p className="text-sm leading-6 text-zinc-700 whitespace-pre-wrap">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <p className="text-sm leading-6 text-zinc-700 whitespace-pre-wrap break-words">
                 {selectedDescription.description || t.templatesList.noDescription}
               </p>
             </div>
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-end shrink-0">
               <Button
                 type="button"
                 variant="secondary"
