@@ -152,9 +152,6 @@ export function Submissions() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">{t.submissions.title}</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            {t.submissions.subtitle}
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -241,7 +238,7 @@ export function Submissions() {
                         <td className="px-4 py-3 text-zinc-600 font-mono text-[11px]">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3 h-3 text-zinc-400" />
-                            <span>{formatDate(sub.created_at)}</span>
+                            <span className="whitespace-nowrap">{formatDate(sub.created_at)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3 font-semibold text-zinc-900">

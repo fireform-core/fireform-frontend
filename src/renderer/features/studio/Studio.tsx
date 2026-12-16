@@ -133,6 +133,8 @@ export function Studio() {
   // Surface recorder progress and failures (permission denied, no speech, ...) in the status banner
   useEffect(() => {
     if (!sttStatus || sttStatus === 'Transcription added.') return
+    // In-progress states are shown on the dictation button itself
+    if (/^(Recording|Paused|Finishing capture|Whisper offline)/.test(sttStatus)) return
     const isError = /denied|failed|not available|no speech|nothing recorded/i.test(sttStatus)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatusMessage({ text: `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })

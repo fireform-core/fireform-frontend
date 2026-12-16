@@ -119,9 +119,6 @@ export function TemplatesList() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">{t.templatesList.title}</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            {t.templatesList.subtitle}
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -196,7 +193,7 @@ export function TemplatesList() {
             return (
               <Card
                 key={tpl.id}
-                className="hover:border-zinc-400 transition-all cursor-pointer group flex flex-col justify-between"
+                className="hover:border-zinc-400 transition-all group flex flex-col justify-between"
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between">
@@ -213,7 +210,7 @@ export function TemplatesList() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-mono">
+                    <Badge variant="outline" className="text-[10px]">
                       {count} {count === 1 ? t.templatesList.field : t.templatesList.fields}
                     </Badge>
                   </div>
@@ -309,7 +306,7 @@ export function TemplatesList() {
                     <td className="px-4 py-3 font-mono text-zinc-500 text-[11px] truncate max-w-xs">
                       {tpl.pdf_path}
                     </td>
-                    <td className="px-4 py-3 font-mono text-zinc-700">
+                    <td className="px-4 py-3 text-zinc-700">
                       <Badge variant="outline" className="text-[10px]">
                         {count} {count === 1 ? t.templatesList.field : t.templatesList.fields}
                       </Badge>
@@ -322,13 +319,14 @@ export function TemplatesList() {
                           onClick={() => handlePreview(tpl.pdf_path)}
                           className="text-zinc-600"
                         >
+                          <Eye className="w-3 h-3 mr-1" />
                           {t.templatesList.preview}
                         </Button>
                         <Button
                           variant="ghost"
                           size="xs"
                           onClick={() => handleViewDescription(tpl.name, tpl.description)}
-                          className="text-zinc-600 hover:text-zinc-900 text-xs"
+                          className="text-zinc-600 hover:text-zinc-900"
                         >
                           <Info className="w-3 h-3 mr-1" />
                           {t.templatesList.description}
@@ -385,7 +383,7 @@ export function TemplatesList() {
       />
       {selectedDescription && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={e => {
             if (e.target === e.currentTarget) {
               setSelectedDescription(null)
@@ -393,35 +391,35 @@ export function TemplatesList() {
           }}
         >
           <div
-            className="modal-content"
+            className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-xl bg-white p-5 shadow-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="template-description-title"
           >
-            <div className="modal-body">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded bg-zinc-100 flex items-center justify-center text-zinc-700">
-                  <Info className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3
-                    id="template-description-title"
-                    className="text-sm font-semibold text-zinc-900"
-                  >
-                    {t.templatesList.templateDescriptionTitle}
-                  </h3>
-                  <p className="text-[10px] text-zinc-500">
-                    {selectedDescription.name}
-                  </p>
-                </div>
+            <div className="flex items-center gap-2 mb-3 shrink-0">
+              <div className="w-7 h-7 rounded bg-zinc-100 flex items-center justify-center text-zinc-700">
+                <Info className="w-4 h-4" />
               </div>
+              <div className="min-w-0">
+                <h3
+                  id="template-description-title"
+                  className="text-sm font-semibold text-zinc-900"
+                >
+                  {t.templatesList.templateDescriptionTitle}
+                </h3>
+                <p className="text-[10px] text-zinc-500 truncate">
+                  {selectedDescription.name}
+                </p>
+              </div>
+            </div>
 
-              <p className="text-sm leading-6 text-zinc-700 whitespace-pre-wrap">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <p className="text-sm leading-6 text-zinc-700 whitespace-pre-wrap break-words">
                 {selectedDescription.description || t.templatesList.noDescription}
               </p>
             </div>
 
-            <div className="modal-footer">
+            <div className="mt-4 flex justify-end shrink-0">
               <Button
                 type="button"
                 variant="secondary"
