@@ -11,6 +11,7 @@ import {
 } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
 import { useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
@@ -76,6 +77,10 @@ interface ProfileState {
 export function Settings() {
   const { t, language } = useTranslation()
   const setLanguage = useStore(state => state.setLanguage)
+  const languageLabels: Record<SupportedLanguage, string> = {
+    en: t.settings.languageEnglish,
+    es: t.settings.languageSpanish,
+  }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
   const [legalOpen, setLegalOpen] = useState(false)
@@ -418,30 +423,21 @@ export function Settings() {
               description={t.settings.uiLanguageDesc}
             >
               <div className="flex items-center gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setLanguage('en')}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
-                    language === 'en'
-                      ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                  )}
-                >
-                  {t.settings.languageEnglish}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('es')}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
-                    language === 'es'
-                      ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                  )}
-                >
-                  {t.settings.languageSpanish}
-                </button>
+                {SUPPORTED_LANGUAGES.map(code => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLanguage(code)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
+                      language === code
+                        ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    )}
+                  >
+                    {languageLabels[code]}
+                  </button>
+                ))}
               </div>
             </SettingRow>
           </div>
