@@ -61,6 +61,7 @@ export function useSpeechRecording(
   const isPausedRef = useRef(false)
   const isStreamingRef = useRef(false)
   const finalReceivedRef = useRef(false)
+  const isTranscriptionCompletedRef = useRef(false)
 
   const cleanupAudio = useCallback(() => {
     if (processorRef.current) {
@@ -131,6 +132,7 @@ export function useSpeechRecording(
     setInterimTranscript('')
     recordedChunksRef.current = []
     finalReceivedRef.current = false
+    isTranscriptionCompletedRef.current = false
     isPausedRef.current = false
     isStreamingRef.current = false
 
@@ -150,19 +152,27 @@ export function useSpeechRecording(
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
 
-      ws.onopen = () => { isStreamingRef.current = true }
-
+      ws.onopen = () => {
+        if (sessionIdRef.current !== sessionId || isTranscriptionCompletedRef.current) return
+        isStreamingRef.current = true
+      }
       ws.onmessage = event => {
+        if (
+          sessionIdRef.current !== sessionId ||
+          isTranscriptionCompletedRef.current
+        ) return
         try {
           const data = JSON.parse(event.data as string)
-          const incomingText = ((data.text ?? data.transcript ?? '') as string).replace(/\s+/g, ' ').trim()
-
+          const incomingText = ((data.text ?? data.transcript ?? '') as string)
+            .replace(/\s+/g, ' ')
+            .trim()
           if (data.type === 'interim') {
             if (incomingText) {
               setInterimTranscript(incomingText)
               onInterimRef.current?.(incomingText)
             }
           } else if (data.type === 'final') {
+            isTranscriptionCompletedRef.current = true
             finalReceivedRef.current = true
             setInterimTranscript(incomingText)
             onTranscribed(incomingText)
@@ -178,9 +188,18 @@ export function useSpeechRecording(
           }
         } catch { /* non-JSON frame */ }
       }
+      ws.onerror = () => {
+        if (sessionIdRef.current !== sessionId) return
+        isStreamingRef.current = false
+      }
+      ws.onclose = () => {
+        if (wsRef.current === ws) {
+          wsRef.current = null
+        }
 
-      ws.onerror = () => { isStreamingRef.current = false }
-      ws.onclose = () => { isStreamingRef.current = false }
+        if (sessionIdRef.current !== sessionId) return
+        isStreamingRef.current = false
+      }
     } catch { isStreamingRef.current = false }
 
     // 3. Web Audio API: capture mono 16kHz PCM and pipe to WebSocket
@@ -231,6 +250,7 @@ export function useSpeechRecording(
   }, [sttState])
 
   const stop = useCallback(async () => {
+    const sessionId = sessionIdRef.current
     setSttStatus('Finishing capture…')
     setSttState('transcribing')
 
@@ -239,17 +259,27 @@ export function useSpeechRecording(
 
     if (wasStreaming && ws) {
       try { ws.send(JSON.stringify({ action: 'stop' })) } catch { /* ignore */ }
-
-      // Wait up to 5 s for the final frame
+      // Wait up to 5 s for the final frame or WebSocket closure.
       await new Promise<void>(resolve => {
-        const interval = setInterval(() => {
-          if (finalReceivedRef.current || !wsRef.current) {
-            clearInterval(interval)
-            resolve()
+        let settled = false
+        let interval: ReturnType<typeof setInterval>
+        let timeout: ReturnType<typeof setTimeout>
+        const finish = () => {
+          if (settled) return
+          settled = true
+          clearInterval(interval)
+          clearTimeout(timeout)
+          resolve()
+        }
+        interval = setInterval(() => {
+          if (finalReceivedRef.current || wsRef.current !== ws) {
+            finish()
           }
         }, 100)
-        setTimeout(() => { clearInterval(interval); resolve() }, 5000)
+
+        timeout = setTimeout(finish, 5000)
       })
+      if (sessionIdRef.current !== sessionId) return
 
       if (finalReceivedRef.current) {
         cleanupAudio()
@@ -259,6 +289,7 @@ export function useSpeechRecording(
     }
 
     // Fallback: batch REST transcription
+    isTranscriptionCompletedRef.current = true
     const recorder = mediaRecorderRef.current
     const mimeType = recorder?.mimeType || 'audio/webm'
     if (recorder && recorder.state !== 'inactive') {
@@ -275,6 +306,7 @@ export function useSpeechRecording(
         }
       })
     }
+    if (sessionIdRef.current !== sessionId) return
     const blob = new Blob(recordedChunksRef.current, { type: mimeType })
     cleanupAudio()
     if (!blob.size) {
@@ -285,10 +317,12 @@ export function useSpeechRecording(
 
     try {
       const text = await transcribeAudio(blob)
+      if (sessionIdRef.current !== sessionId) return
       const clean = (text || '').replace(/\s+/g, ' ').trim()
       onTranscribed(clean)
       setSttStatus(clean ? 'Transcription added.' : 'No speech detected.')
     } catch (e: unknown) {
+      if (sessionIdRef.current !== sessionId) return
       setSttStatus(`Transcription failed: ${(e as Error).message}`)
     }
     cleanupAudio()
