@@ -1,6 +1,23 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { FIELD_TYPES } from './constants'
+import type { FieldRow } from '../types'
+
+let fallbackFieldRowSeq = 0
+
+/** Generates a stable client-side identifier for a field row. */
+export function createFieldRowId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  fallbackFieldRowSeq += 1
+  return `field-${Date.now()}-${fallbackFieldRowSeq}`
+}
+
+/** Creates an empty FieldRow with a unique id and default string type. */
+export function createEmptyFieldRow(): FieldRow {
+  return { id: createFieldRowId(), name: '', type: 'string' }
+}
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -30,4 +47,11 @@ export function pluralize(count: number, noun: string): string {
 
 export function normalizeFieldType(value: string): string {
   return FIELD_TYPES.some(t => t.value === value) ? value : 'string'
+}
+
+export function normalizeFieldRows(rows: FieldRow[]): FieldRow[] {
+  return rows.map(row => ({
+    ...row,
+    id: row.id || createFieldRowId(),
+  }))
 }
