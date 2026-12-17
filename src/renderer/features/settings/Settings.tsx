@@ -80,6 +80,7 @@ export function Settings() {
   const languageLabels: Record<SupportedLanguage, string> = {
     en: t.settings.languageEnglish,
     es: t.settings.languageSpanish,
+    ca: t.settings.languageCatalan,
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)

@@ -264,7 +264,7 @@ export function WeatherModal({
                 <Input
                   type="number"
                   step=".0001"
-                  placeholder="e.g. 40.7128"
+                  placeholder={t.weather.latitudePlaceholder}
                   required
                   value={latitude}
                   onChange={e => setLatitude(e.target.value)}
@@ -278,7 +278,7 @@ export function WeatherModal({
                 <Input
                   type="number"
                   step=".0001"
-                  placeholder="e.g. -74.0060"
+                  placeholder={t.weather.longitudePlaceholder}
                   required
                   value={longitude}
                   onChange={e => setLongitude(e.target.value)}
@@ -333,7 +333,7 @@ export function WeatherModal({
             <div className="border border-zinc-200 rounded-lg p-3 bg-zinc-50/50 space-y-2">
               <div className="flex items-center justify-between pb-1 border-b border-zinc-200">
                 <span className="text-[10px] uppercase font-mono text-zinc-500 font-bold">
-                  {t.weather.selectVariables} ({selected.size} of {FIELD_CATALOGUE.length})
+                  {t.weather.selectVariables} ({selected.size} {t.weather.of} {FIELD_CATALOGUE.length})
                 </span>
                 <div className="flex items-center gap-2 text-xs">
                   <button

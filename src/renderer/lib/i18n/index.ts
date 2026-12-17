@@ -1,11 +1,13 @@
 import { en, type Translations } from './locales/en'
 import { es } from './locales/es'
+import { ca } from './locales/ca'
 import type { SupportedLanguage } from '../storage'
 import { useStore } from '../../store'
 
 export const translations: Record<SupportedLanguage, Translations> = {
   en,
   es,
+  ca,
 }
 
 export function useTranslation() {
@@ -22,6 +24,7 @@ export function getTranslation(language: SupportedLanguage): Translations {
 const LOCALES: Record<SupportedLanguage, string | undefined> = {
   en: undefined,
   es: 'es-ES',
+  ca: 'ca-ES',
 }
 
 export function localeFor(language: SupportedLanguage): string | undefined {

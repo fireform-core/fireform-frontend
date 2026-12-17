@@ -10,6 +10,7 @@ import {
 import { Button } from '../../components/ui/button'
 import { resolvePreviewUrl } from '../../lib/api'
 import { cn, withPdfViewerParams } from '../../lib/utils'
+import { useTranslation } from '../../lib/i18n'
 import type { Template } from '../../types'
 
 interface DocumentViewerProps {
@@ -30,6 +31,7 @@ export function DocumentViewer({
   isFilling = false,
   lastFillTime = 0,
 }: DocumentViewerProps) {
+  const { t } = useTranslation()
   const [blankUrl, setBlankUrl] = useState<string>('')
   const [filledUrl, setFilledUrl] = useState<string>('')
   const [frameUrl, setFrameUrl] = useState<string>('')
@@ -202,7 +204,7 @@ export function DocumentViewer({
               className="text-zinc-700 hover:text-zinc-900 bg-white text-[11px] h-7"
             >
               <ExternalLink className="w-3 h-3 mr-1" />
-              Open External
+              {t.studio.openExternal}
             </Button>
           )}
         </div>
