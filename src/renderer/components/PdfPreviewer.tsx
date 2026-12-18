@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../store'
 import { resolvePreviewUrl } from '../lib/api'
+import { useTranslation } from '../lib/i18n'
 import { saveLastOutputPath } from '../lib/storage'
 import { withPdfViewerParams } from '../lib/utils'
 import { Button } from './ui/button'
@@ -22,6 +23,7 @@ export interface PdfPreviewerProps {
 }
 
 export function PdfPreviewer({ initialPath }: PdfPreviewerProps = {}) {
+  const { t } = useTranslation()
   const storePreviewPath = useStore(s => s.previewPath)
 
   const [inputPath, setInputPath] = useState(initialPath || storePreviewPath || '')
@@ -128,7 +130,7 @@ export function PdfPreviewer({ initialPath }: PdfPreviewerProps = {}) {
                 className="text-zinc-700 hover:text-zinc-900 bg-white text-xs"
               >
                 <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                Open External
+                {t.studio.openExternal}
               </Button>
             </>
           )}
