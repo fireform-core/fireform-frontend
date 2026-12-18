@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Sparkles, Trash2, User } from 'lucide-react'
+import { Activity, CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Sparkles, Trash2, User } from 'lucide-react'
 import { LegalModal } from './LegalSection'
+import { ServiceStatusModal } from './ServiceStatusModal'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
 import {
@@ -84,10 +85,12 @@ export function Settings() {
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
   const [legalOpen, setLegalOpen] = useState(false)
+  const [analyzerOpen, setAnalyzerOpen] = useState(false)
   const [initialProvider, setInitialProvider] = useState<LLMProviderName>('ollama')
   const [catalogError, setCatalogError] = useState('')
   const manageProvidersRef = useRef<HTMLButtonElement>(null)
   const legalButtonRef = useRef<HTMLButtonElement>(null)
+  const analyzerButtonRef = useRef<HTMLButtonElement>(null)
   const modalOpenerRef = useRef<HTMLElement | null>(null)
 
   const [profile, setProfile] = useState<ProfileState>({
@@ -161,6 +164,11 @@ export function Settings() {
   function closeLegal() {
     setLegalOpen(false)
     requestAnimationFrame(() => legalButtonRef.current?.focus())
+  }
+
+  function closeAnalyzer() {
+    setAnalyzerOpen(false)
+    requestAnimationFrame(() => analyzerButtonRef.current?.focus())
   }
 
   const handleAddCustomField = () => {
@@ -463,6 +471,27 @@ export function Settings() {
         </div>
 
         <div>
+          <SectionHeader icon={Activity} title={t.settings.advancedSection} />
+          <div className="bg-white border border-zinc-200 rounded-xl px-5">
+            <SettingRow
+              label={t.settings.serviceStatusAnalyzer}
+              description={t.settings.serviceStatusAnalyzerDesc}
+            >
+              <div className="flex justify-end">
+                <Button
+                  ref={analyzerButtonRef}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAnalyzerOpen(true)}
+                >
+                  {t.settings.openAnalyzer}
+                </Button>
+              </div>
+            </SettingRow>
+          </div>
+        </div>
+
+        <div>
           <SectionHeader icon={Scale} title={t.settings.legalSection} />
           <div className="bg-white border border-zinc-200 rounded-xl px-5">
             <SettingRow
@@ -488,6 +517,9 @@ export function Settings() {
       )}
       {legalOpen && (
         <LegalModal onClose={closeLegal} />
+      )}
+      {analyzerOpen && (
+        <ServiceStatusModal onClose={closeAnalyzer} />
       )}
     </div>
   )
