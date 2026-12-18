@@ -53,6 +53,34 @@ jobs:
             echo "Successfully prepared ${{ matrix.target_bin }}"
           fi
 
+      - name: Fetch llama.cpp llama-server binary
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p bin
+          LLAMA_TAG=$(gh release view --repo ggml-org/llama.cpp --json tagName -q .tagName)
+          echo "Fetching llama.cpp $LLAMA_TAG for ${{ runner.os }}..."
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            PATTERN="*bin-macos-arm64*.tar.gz"
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            PATTERN="*bin-ubuntu-x64*.tar.gz"
+          else
+            PATTERN="*bin-win-cpu-x64*.zip"
+          fi
+          mkdir -p /tmp/llama-bin
+          gh release download "$LLAMA_TAG" --repo ggml-org/llama.cpp --pattern "$PATTERN" --dir /tmp/llama-bin || true
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            powershell -Command "Expand-Archive -Path '/tmp/llama-bin/*.zip' -DestinationPath '/tmp/llama-bin/extracted' -Force" || true
+          else
+            for f in /tmp/llama-bin/*.tar.gz; do
+              [ -f "$f" ] && tar -xzf "$f" -C /tmp/llama-bin
+            done
+          fi
+          find /tmp/llama-bin -type f \( -name "llama-server" -o -name "llama-server.exe" -o -name "*.dylib" -o -name "*.dll" -o -name "*.so*" \) -exec cp -n {} bin/ \; || true
+          chmod +x bin/llama-server 2>/dev/null || true
+          ls -la bin/
+
       - name: Build renderer and main bundles
         run: npm run build
 

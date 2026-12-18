@@ -6,25 +6,30 @@ export interface LLMModelOption {
 }
 
 export function providersWithOllama(catalog: LLMModelsResponse): LLMProviderModels[] {
-  if (catalog.providers.some(provider => provider.provider === 'ollama')) {
-    return catalog.providers
+  const list = catalog.providers.some(provider => provider.provider === 'ollama')
+    ? [...catalog.providers]
+    : [
+        ...catalog.providers,
+        {
+          provider: 'ollama',
+          available: false,
+          detail: 'Ollama is not enabled on this server.',
+          models: [],
+        },
+      ]
+  const llamaIndex = list.findIndex(provider => provider.provider === 'llama_cpp')
+  if (llamaIndex > 0) {
+    const [llama] = list.splice(llamaIndex, 1)
+    list.unshift(llama)
   }
-  return [
-    ...catalog.providers,
-    {
-      provider: 'ollama',
-      available: false,
-      detail: 'Ollama is not enabled on this server.',
-      models: [],
-    },
-  ]
+  return list
 }
 
 export function optionsFor(provider: LLMProviderModels | undefined): LLMModelOption[] {
   if (!provider?.available) return []
-  const ollama = provider.provider === 'ollama'
-  const installed = provider.models.filter(model => !ollama || model.installed !== false)
-  const downloadable = ollama
+  const localDownloadable = provider.provider === 'ollama' || provider.provider === 'llama_cpp'
+  const installed = provider.models.filter(model => !localDownloadable || model.installed !== false)
+  const downloadable = localDownloadable
     ? (provider.downloadable || []).filter(model => !installed.some(item => item.name === model.name))
     : []
   return [
@@ -34,9 +39,10 @@ export function optionsFor(provider: LLMProviderModels | undefined): LLMModelOpt
 }
 
 export function isUsable(provider: LLMProviderModels | undefined, model: string): boolean {
+  const localDownloadable = provider?.provider === 'ollama' || provider?.provider === 'llama_cpp'
   return Boolean(
     provider?.available &&
-    provider.models.some(item => item.name === model && (provider.provider !== 'ollama' || item.installed !== false))
+    provider.models.some(item => item.name === model && (!localDownloadable || item.installed !== false))
   )
 }
 
