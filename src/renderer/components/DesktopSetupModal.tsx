@@ -91,7 +91,7 @@ export function DesktopSetupModal({
       const downloaded = formatBytes(progress.downloadedBytes)
       const total = progress.totalBytes ? ` / ${formatBytes(progress.totalBytes)}` : ''
       const pct = progress.percent !== null ? ` (${progress.percent}%)` : ''
-      return `Downloading Qwen2.5-3B-Instruct: ${downloaded}${total}${pct}`
+      return `Downloading Qwen2.5-1.5B-Instruct: ${downloaded}${total}${pct}`
     }
     if (progress.status === 'verifying') return 'Verifying downloaded model…'
     if (progress.status === 'starting') return 'Starting local AI engine (llama.cpp)…'
@@ -162,7 +162,7 @@ export function DesktopSetupModal({
               <div>
                 <div className="text-sm font-medium">Download recommended model (Offline)</div>
                 <div className="text-[11px] text-zinc-300">
-                  Qwen2.5-3B-Instruct (Q4_K_M · ~2.0 GB, one-time download)
+                  Qwen2.5-1.5B-Instruct (Q4_K_M · ~1.0 GB, Apache-2.0, one-time download)
                 </div>
               </div>
             </div>

@@ -288,13 +288,16 @@ export const useStore = create<AppStore>((set, get) => ({
               name: d.id,
               installed: false as const,
             }))
+            const desktopIds = new Set(mergedModels.map(m => m.name))
+            const backendOnlyModels = (existingLlama?.models ?? [])
+              .filter(m => !desktopIds.has(m.name))
+              .map(m => ({ ...m, installed: true }))
+            const combinedModels = [...mergedModels, ...backendOnlyModels]
             const nextLlama = existingLlama
               ? {
                   ...existingLlama,
-                  available: existingLlama.available || mergedModels.length > 0 || downloadable.length > 0,
-                  models: existingLlama.models.length > 0
-                    ? existingLlama.models.map(m => ({ ...m, installed: true }))
-                    : mergedModels,
+                  available: existingLlama.available || combinedModels.length > 0 || downloadable.length > 0,
+                  models: combinedModels,
                   downloadable,
                 }
               : {

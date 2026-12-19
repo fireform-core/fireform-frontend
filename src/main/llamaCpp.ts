@@ -31,13 +31,6 @@ export const LLAMA_CATALOG_MODELS: LlamaCatalogEntry[] = [
     quantization: 'Q4_K_M',
   },
   {
-    id: 'Qwen2.5-7B-Instruct-Q4_K_M',
-    filename: 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
-    url: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2.5-7b-instruct-q4_k_m.gguf',
-    sizeGb: 4.7,
-    quantization: 'Q4_K_M',
-  },
-  {
     id: 'Llama-3.2-3B-Instruct-Q4_K_M',
     filename: 'Llama-3.2-3B-Instruct-Q4_K_M.gguf',
     url: 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
@@ -46,10 +39,10 @@ export const LLAMA_CATALOG_MODELS: LlamaCatalogEntry[] = [
   },
 ]
 
-export const DEFAULT_LLAMA_MODEL_ID = 'Qwen2.5-3B-Instruct-Q4_K_M'
-export const DEFAULT_LLAMA_MODEL_FILENAME = 'Qwen2.5-3B-Instruct-Q4_K_M.gguf'
+export const DEFAULT_LLAMA_MODEL_ID = 'Qwen2.5-1.5B-Instruct-Q4_K_M'
+export const DEFAULT_LLAMA_MODEL_FILENAME = 'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf'
 export const DEFAULT_LLAMA_MODEL_URL =
-  'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf'
+  'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf'
 
 export interface LlamaDownloadProgress {
   status: 'downloading' | 'verifying' | 'starting' | 'ready' | 'error'
@@ -233,7 +226,7 @@ export async function startLlamaServer(
     '--port',
     String(port),
     '--ctx-size',
-    '8192',
+    '32768',
     '--n-gpu-layers',
     '-1',
   ]
