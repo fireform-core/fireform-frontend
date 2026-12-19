@@ -271,7 +271,53 @@ export const useStore = create<AppStore>((set, get) => ({
     }
 
     llmCatalogRefresh = fetchLLMModels(true)
-      .then(catalog => {
+      .then(async rawCatalog => {
+        let catalog = rawCatalog
+        if (window.fireformDesktop) {
+          try {
+            const desktopCatalog = await window.fireformDesktop.listLlamaModels()
+            const existingLlama = catalog.providers.find(p => p.provider === 'llama_cpp')
+            const mergedModels = desktopCatalog.installed.map(m => ({
+              name: m.id,
+              size_gb: m.sizeGb,
+              quantization: m.quantization,
+              loaded: m.active,
+              installed: true,
+            }))
+            const downloadable = desktopCatalog.downloadable.map(d => ({
+              name: d.id,
+              installed: false as const,
+            }))
+            const desktopIds = new Set(mergedModels.map(m => m.name))
+            const backendOnlyModels = (existingLlama?.models ?? [])
+              .filter(m => !desktopIds.has(m.name))
+              .map(m => ({ ...m, installed: true }))
+            const combinedModels = [...mergedModels, ...backendOnlyModels]
+            const nextLlama = existingLlama
+              ? {
+                  ...existingLlama,
+                  available: existingLlama.available || combinedModels.length > 0 || downloadable.length > 0,
+                  models: combinedModels,
+                  downloadable,
+                }
+              : {
+                  provider: 'llama_cpp',
+                  available: mergedModels.length > 0 || downloadable.length > 0,
+                  default_model: mergedModels[0]?.name ?? null,
+                  detail: mergedModels.length ? null : 'Download or import a .gguf model to use llama.cpp locally.',
+                  models: mergedModels,
+                  downloadable,
+                }
+            catalog = {
+              ...catalog,
+              providers: existingLlama
+                ? catalog.providers.map(p => (p.provider === 'llama_cpp' ? nextLlama : p))
+                : [...catalog.providers, nextLlama],
+            }
+          } catch {
+            // Keep backend catalog if desktop IPC is unavailable
+          }
+        }
         const selected = get().selectedLLM
         const nextSelection = reconcileChoice(catalog, selected)
         const selectedProvider = selected
@@ -285,7 +331,7 @@ export const useStore = create<AppStore>((set, get) => ({
         const currentPinned = get().pinnedLLMModels
         const nextPinned: PinnedLLMModels = {}
         for (const provider of catalog.providers) {
-          if (!['ollama', 'gemini', 'openai', 'anthropic', 'custom'].includes(provider.provider)) continue
+          if (!['ollama', 'llama_cpp', 'gemini', 'openai', 'anthropic', 'custom'].includes(provider.provider)) continue
           const name = provider.provider as LLMProviderName
           const availableModels = new Set([
             ...provider.models.map(model => model.name),
@@ -335,13 +381,41 @@ export const useStore = create<AppStore>((set, get) => ({
     })
 
     try {
-      await pullModel(model, progress => {
-        set(state => ({
-          modelDownload: state.modelDownload
-            ? { ...state.modelDownload, progress }
-            : state.modelDownload,
-        }))
-      }, controller.signal)
+      if (provider === 'llama_cpp' && window.fireformDesktop) {
+        const unsubscribe = window.fireformDesktop.onModelProgress(next => {
+          set(state => ({
+            modelDownload: state.modelDownload
+              ? {
+                  ...state.modelDownload,
+                  progress: {
+                    status: next.status,
+                    completed: next.downloadedBytes,
+                    total: next.totalBytes ?? undefined,
+                  },
+                }
+              : state.modelDownload,
+          }))
+        })
+        try {
+          const result = await window.fireformDesktop.downloadGgufModel(model)
+          if (!result.ok) {
+            if (controller.signal.aborted || result.error === 'Download cancelled') {
+              throw new DOMException('Aborted', 'AbortError')
+            }
+            throw new Error(result.error || `Failed to download ${model}.`)
+          }
+        } finally {
+          unsubscribe()
+        }
+      } else {
+        await pullModel(model, progress => {
+          set(state => ({
+            modelDownload: state.modelDownload
+              ? { ...state.modelDownload, progress }
+              : state.modelDownload,
+          }))
+        }, controller.signal)
+      }
       if (get().modelDownloadController !== controller) return
       set({ modelDownloadController: null })
       const refreshed = await get().refreshLLMModels(true)
@@ -421,6 +495,9 @@ export const useStore = create<AppStore>((set, get) => ({
       modelDownload: { ...current, status: 'cancelled', progress: null, error: '' },
     })
     controller.abort()
+    if (current.provider === 'llama_cpp' && window.fireformDesktop) {
+      void window.fireformDesktop.cancelGgufDownload()
+    }
     get().notify({ text: 'Download cancelled', type: 'info' })
     try {
       await get().refreshLLMModels(true)

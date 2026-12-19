@@ -11,10 +11,8 @@ import { cn } from '../lib/utils'
 
 export function ModelSelector({
   onConfigure,
-  showHelpText = true,
 }: {
   onConfigure?: (provider: LLMProviderName, trigger: HTMLElement) => void
-  showHelpText?: boolean
 } = {}) {
   const selectedLLM = useStore(state => state.selectedLLM)
   const setSelectedLLM = useStore(state => state.setSelectedLLM)
@@ -112,6 +110,11 @@ export function ModelSelector({
     const choice = { provider: selectedProvider, model: modelName }
     const option = options.find(item => item.model.name === modelName)
     if (option && !option.downloadable) {
+      if (selectedProvider === 'llama_cpp' && window.fireformDesktop) {
+        void window.fireformDesktop.switchLlamaModel(modelName).then(res => {
+          if (res.ok) void refreshLLMModels(true)
+        })
+      }
       setSelectedLLM(choice)
       setDraft({
         choice,
@@ -173,7 +176,7 @@ export function ModelSelector({
           >
             {!quickOptions.length && <option value="">No models available</option>}
             {quickOptions.some(option => !option.downloadable) && (
-              <optgroup label={selectedProvider === 'ollama' ? 'Installed' : 'Available'}>
+              <optgroup label={selectedProvider === 'ollama' || selectedProvider === 'llama_cpp' ? 'Installed' : 'Available'}>
                 {quickOptions.filter(option => !option.downloadable).map(option => (
                   <option key={option.model.name} value={option.model.name}>{option.model.name}</option>
                 ))}
@@ -200,30 +203,6 @@ export function ModelSelector({
       )}
       {emptyMessage && !loading && <p className="text-xs text-amber-700" role="status">{emptyMessage}</p>}
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
-      {showHelpText && (
-        <p className="text-[11px] text-zinc-500">
-          Choose from the providers you have set up.
-          {onConfigure && (
-            <>
-              {' '}
-              <button
-                type="button"
-                onClick={event => onConfigure(selectedProvider as LLMProviderName, event.currentTarget)}
-                className="font-medium text-violet-700 hover:underline"
-              >
-                Configure…
-              </button>
-            </>
-          )}
-        </p>
-      )}
-
-      {selectedOption && !selectedOption.downloadable && (
-        <p className="text-xs text-emerald-700" aria-live="polite">
-          {selectedProvider === 'ollama' ? 'Installed' : 'Available'}
-          {selectedOption.model.loaded ? ' · Loaded in memory' : ''}
-        </p>
-      )}
       {selectedOption?.downloadable && !isDownloadingSelected && (
         <p className="text-xs text-amber-700">This Ollama model is available to install.</p>
       )}
