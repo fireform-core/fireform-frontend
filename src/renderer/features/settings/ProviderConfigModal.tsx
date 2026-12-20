@@ -48,11 +48,11 @@ function endpointIsExternal(raw: string): boolean {
 }
 
 const PROVIDERS: { id: LLMProviderName; name: string }[] = [
+  { id: 'llama_cpp', name: 'llama.cpp' },
   { id: 'ollama', name: 'Ollama' },
   { id: 'gemini', name: 'Gemini' },
   { id: 'openai', name: 'OpenAI' },
   { id: 'anthropic', name: 'Anthropic' },
-  { id: 'llama_cpp', name: 'llama.cpp' },
   { id: 'custom', name: 'Custom server' },
 ]
 
@@ -136,9 +136,9 @@ function ModelRows({
           : option.model.name === globalDefaultModel
             ? 'This is the global default model.'
             : option.model.name === providerDefaultModel
-              ? 'This is the Ollama provider default model.'
+              ? `This is the ${provider === 'llama_cpp' ? 'llama.cpp' : 'Ollama'} provider default model.`
               : ''
-        const deletableOllamaModel = provider === 'ollama'
+        const deletableLocalModel = (provider === 'ollama' || (provider === 'llama_cpp' && Boolean(window.fireformDesktop)))
           && !option.downloadable
           && option.model.installed === true
           && option.model.manual !== true
@@ -199,7 +199,7 @@ function ModelRows({
                   Remove
                 </Button>
               )}
-              {deletableOllamaModel && (
+              {deletableLocalModel && (
                 <>
                   <button
                     type="button"
@@ -231,6 +231,9 @@ function providerStatus(
   available: boolean
 ): string {
   if (provider === 'ollama') return available ? 'Local · connected' : 'Local · unavailable'
+  if (provider === 'llama_cpp' && window.fireformDesktop) {
+    return available ? 'Local · connected' : 'Local · unavailable'
+  }
   if (!config?.configured) return 'Not configured'
   if (!available) return 'Configured · unavailable'
   if (config.key_hint) return `Key saved · ends in ${config.key_hint}`
@@ -308,10 +311,11 @@ export function ProviderConfigModal({
   const baseUrl = baseUrlOverride ?? (isOpenAICompatible ? config?.base_url : undefined) ?? ''
   const structuredOutput = structuredOutputOverride ?? (isOpenAICompatible ? config?.structured_output : undefined) ?? true
   const providerModels = catalog?.providers.find(item => item.provider === selectedProvider)
-  const providerDefaultModel = selectedProvider === 'ollama'
+  const isBundledLlama = selectedProvider === 'llama_cpp' && Boolean(window.fireformDesktop)
+  const providerDefaultModel = selectedProvider === 'ollama' || isBundledLlama
     ? providerModels?.default_model || null
     : null
-  const globalDefaultModel = selectedProvider === 'ollama' && catalog?.default.provider === 'ollama'
+  const globalDefaultModel = (selectedProvider === 'ollama' || isBundledLlama) && catalog?.default.provider === selectedProvider
     ? catalog.default.model
     : null
   const options = optionsFor(providerModels)
@@ -514,29 +518,72 @@ export function ProviderConfigModal({
     )
   }
 
+  async function selectModel(model: string) {
+    if (isBundledLlama && window.fireformDesktop) {
+      setBusy(true)
+      setMessage('')
+      const res = await window.fireformDesktop.switchLlamaModel(model)
+      setBusy(false)
+      if (!res.ok) {
+        setMessage(res.error || `Failed to switch llama.cpp to ${model}.`)
+        return
+      }
+      await refreshLLMModels(true).catch(() => {})
+    }
+    setSelectedLLM({ provider: selectedProvider, model })
+  }
+
+  async function handleImportGguf() {
+    if (!window.fireformDesktop) return
+    setBusy(true)
+    setMessage('')
+    const res = await window.fireformDesktop.importGgufModel()
+    setBusy(false)
+    if (!res.ok) {
+      if (res.error !== 'cancelled') {
+        setMessage(res.error || 'Failed to import GGUF model.')
+      }
+      return
+    }
+    await refreshLLMModels(true).catch(() => {})
+    if (res.modelId) {
+      setSelectedLLM({ provider: 'llama_cpp', model: res.modelId })
+      notify({ text: `Imported and activated ${res.modelId}`, type: 'success' })
+    }
+  }
+
   async function confirmDeleteModel() {
     const model = pendingDeleteModel
     if (!model || deletingModel) return
-    const wasSelected = selectedLLM?.provider === 'ollama' && selectedLLM.model === model.name
+    const wasSelected = selectedLLM?.provider === selectedProvider && selectedLLM.model === model.name
     setDeletingModel(model.name)
     setDeleteError('')
-    try {
-      await deleteOllamaModel(model.name)
-    } catch (deleteErrorValue) {
-      if (deleteErrorValue instanceof LLMApiError
-        && deleteErrorValue.code === 'LLM_MODEL_NOT_INSTALLED') {
-        try {
-          await refreshLLMModels(true)
-          setDeleteError(`${model.name} is no longer installed. The model list has been refreshed.`)
-        } catch (refreshError) {
-          const detail = refreshError instanceof Error ? refreshError.message : 'Unknown error.'
-          setDeleteError(`${model.name} is no longer installed, and the model list could not be refreshed: ${detail}`)
-        }
-      } else {
-        setDeleteError(describeDeleteModelError(deleteErrorValue, model.name))
+    if (isBundledLlama && window.fireformDesktop) {
+      const res = await window.fireformDesktop.deleteGgufModel(model.name)
+      if (!res.ok) {
+        setDeleteError(res.error || `Could not delete ${model.name}.`)
+        setDeletingModel(null)
+        return
       }
-      setDeletingModel(null)
-      return
+    } else {
+      try {
+        await deleteOllamaModel(model.name)
+      } catch (deleteErrorValue) {
+        if (deleteErrorValue instanceof LLMApiError
+          && deleteErrorValue.code === 'LLM_MODEL_NOT_INSTALLED') {
+          try {
+            await refreshLLMModels(true)
+            setDeleteError(`${model.name} is no longer installed. The model list has been refreshed.`)
+          } catch (refreshError) {
+            const detail = refreshError instanceof Error ? refreshError.message : 'Unknown error.'
+            setDeleteError(`${model.name} is no longer installed, and the model list could not be refreshed: ${detail}`)
+          }
+        } else {
+          setDeleteError(describeDeleteModelError(deleteErrorValue, model.name))
+        }
+        setDeletingModel(null)
+        return
+      }
     }
 
     setPendingDeleteModel(null)
@@ -640,7 +687,7 @@ export function ProviderConfigModal({
                 <h3 className="mt-1 text-lg font-semibold">
                   {PROVIDERS.find(item => item.id === selectedProvider)?.name}
                 </h3>
-                {selectedProvider !== 'ollama' && (
+                {selectedProvider !== 'ollama' && !isBundledLlama && (
                   <p className="mt-1 text-xs text-zinc-500">
                     {config?.key_hint
                       ? `Saved key · ends in ${config.key_hint}`
@@ -653,7 +700,21 @@ export function ProviderConfigModal({
               {loading && <span className="text-xs text-zinc-500">Loading provider settings…</span>}
             </div>
 
-            {selectedProvider !== 'ollama' && (
+            {isBundledLlama && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+                <div>
+                  <p className="text-xs font-medium text-zinc-800">Built-in local engine (llama.cpp)</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Download a GGUF model below or import a local <code className="font-mono">.gguf</code> file.
+                  </p>
+                </div>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void handleImportGguf()}>
+                  Import local .gguf
+                </Button>
+              </div>
+            )}
+
+            {selectedProvider !== 'ollama' && !isBundledLlama && (
               <div className="mb-5 space-y-3 rounded-xl border border-zinc-200 p-4">
                 {isOpenAICompatible && (
                   <>
@@ -743,7 +804,7 @@ export function ProviderConfigModal({
                   className="mt-1"
                   value={modelSearch}
                   onChange={event => setModelSearch(event.target.value)}
-                  placeholder={selectedProvider === 'ollama' ? 'Search installed or downloadable models' : 'Search available models'}
+                  placeholder={selectedProvider === 'ollama' || isBundledLlama ? 'Search installed or downloadable models' : 'Search available models'}
                 />
               </label>
 
@@ -772,14 +833,14 @@ export function ProviderConfigModal({
                         globalDefaultModel={globalDefaultModel}
                         deletingModel={deletingModel}
                         onTogglePinned={togglePinned}
-                        onSelect={model => setSelectedLLM({ provider: selectedProvider, model })}
-                        onDownload={model => void startModelDownload('ollama', model)}
+                        onSelect={model => void selectModel(model)}
+                        onDownload={model => void startModelDownload(selectedProvider, model)}
                         onCancelDownload={() => void cancelModelDownload()}
                         onDeleteModel={model => {
                           setDeleteError('')
                           setPendingDeleteModel(model)
                         }}
-                        onRemoveManual={selectedProvider === 'ollama' ? undefined : model => void removeManualModel(model)}
+                        onRemoveManual={selectedProvider === 'ollama' || isBundledLlama ? undefined : model => void removeManualModel(model)}
                       />
                     </div>
                   )}
@@ -811,14 +872,14 @@ export function ProviderConfigModal({
                         globalDefaultModel={globalDefaultModel}
                         deletingModel={deletingModel}
                         onTogglePinned={togglePinned}
-                        onSelect={model => setSelectedLLM({ provider: selectedProvider, model })}
-                        onDownload={model => void startModelDownload('ollama', model)}
+                        onSelect={model => void selectModel(model)}
+                        onDownload={model => void startModelDownload(selectedProvider, model)}
                         onCancelDownload={() => void cancelModelDownload()}
                         onDeleteModel={model => {
                           setDeleteError('')
                           setPendingDeleteModel(model)
                         }}
-                        onRemoveManual={selectedProvider === 'ollama' ? undefined : model => void removeManualModel(model)}
+                        onRemoveManual={selectedProvider === 'ollama' || isBundledLlama ? undefined : model => void removeManualModel(model)}
                       />
                     ) : (
                       <p className="p-4 text-sm text-zinc-500">
@@ -834,7 +895,7 @@ export function ProviderConfigModal({
               </section>
             </div>
 
-            {selectedProvider !== 'ollama' && (
+            {selectedProvider !== 'ollama' && !isBundledLlama && (
               <div className="mt-5 space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <label htmlFor="manual-model-id" className="sr-only">Add a model manually</label>

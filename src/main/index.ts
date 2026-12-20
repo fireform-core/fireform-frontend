@@ -1,26 +1,75 @@
-import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { join } from 'path'
 import { existsSync, mkdirSync } from 'fs'
 import type { ChildProcess } from 'child_process'
 import { spawn } from 'child_process'
 import { ensureOllamaService, stopOwnedOllama } from './ollama'
+import {
+  cancelGgufDownload,
+  deleteGgufModel,
+  downloadDefaultGgufModel,
+  downloadGgufModel,
+  ensureBundledLlamaServer,
+  findLlamaServerExecutable,
+  getActiveLlamaServer,
+  getLlamaModelsCatalog,
+  importLocalGgufModel,
+  listLocalGgufModels,
+  startLlamaServer,
+  stopOwnedLlamaServer,
+  type ActiveLlamaServer,
+  type LlamaDownloadProgress,
+} from './llamaCpp'
 import { captureAppLog, getLogDir, openLogFile } from './logs'
 
 app.setName('FireForm')
 
 let backendProcess: ChildProcess | null = null
+let mainWindow: BrowserWindow | null = null
 let quitting = false
+let restartingBackend = false
 
-function startBackend(): void {
+function resolveBackendPath(): string | null {
   const ext = process.platform === 'win32' ? '.exe' : ''
   const packagedPath = join(process.resourcesPath, 'bin', `api-backend${ext}`)
   const devBinPath = join(__dirname, '../../bin', `api-backend${ext}`)
 
-  const backendPath = app.isPackaged
-    ? packagedPath
-    : existsSync(devBinPath)
-      ? devBinPath
-      : null
+  if (app.isPackaged) return existsSync(packagedPath) ? packagedPath : null
+  return existsSync(devBinPath) ? devBinPath : null
+}
+
+function stopBackendProcess(): Promise<void> {
+  return new Promise(resolve => {
+    if (!backendProcess || !backendProcess.pid) {
+      backendProcess = null
+      resolve()
+      return
+    }
+    const proc = backendProcess
+    backendProcess = null
+    restartingBackend = true
+
+    const finish = () => {
+      restartingBackend = false
+      resolve()
+    }
+    proc.once('exit', finish)
+    setTimeout(finish, 3000)
+
+    if (process.platform === 'win32' && proc.pid) {
+      try {
+        spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'])
+      } catch {
+        proc.kill()
+      }
+    } else {
+      proc.kill('SIGTERM')
+    }
+  })
+}
+
+function startBackend(llamaServer: ActiveLlamaServer | null = getActiveLlamaServer()): void {
+  const backendPath = resolveBackendPath()
 
   if (backendPath && existsSync(backendPath)) {
     const userDataPath = app.getPath('userData')
@@ -40,6 +89,14 @@ function startBackend(): void {
       DATABASE_URL: `sqlite:///${dbPath}`,
       LLM_SECRET_KEY_FILE: secretKeyFile,
       PORT: '8000',
+      ...(llamaServer
+        ? {
+            LLM_PROVIDER: 'llama_cpp',
+            LLAMA_CPP_BASE_URL: llamaServer.baseUrl,
+            LLAMA_CPP_MODELS: '*',
+            LLM_MODEL: llamaServer.modelId,
+          }
+        : {}),
     }
 
     console.log(`Starting FireForm API backend from ${backendPath}...`)
@@ -55,7 +112,9 @@ function startBackend(): void {
     })
     backendProcess.on('exit', (code, signal) => {
       console.log(`Backend process exited with code ${code}, signal ${signal}`)
-      if (!quitting) reportBackendFailure('The FireForm backend stopped unexpectedly.')
+      if (!quitting && !restartingBackend) {
+        reportBackendFailure('The FireForm backend stopped unexpectedly.')
+      }
     })
   } else {
     console.log('No bundled binary found; assuming backend running via Docker or local uvicorn.')
@@ -93,19 +152,150 @@ function buildMenu(): void {
   )
 }
 
-async function startOllama(): Promise<void> {
-  if (await ensureOllamaService()) return
-  const { response } = await dialog.showMessageBox({
-    type: 'warning',
-    buttons: ['Get Ollama', 'Not now'],
-    defaultId: 0,
-    cancelId: 1,
-    message: 'FireForm needs Ollama to fill forms.',
-    detail:
-      'Ollama runs the AI model on this computer, and FireForm could not find or start it. ' +
-      'Install it from ollama.com, then reopen FireForm. You can still browse templates without it.',
+async function startLocalInference(): Promise<ActiveLlamaServer | null> {
+  if (findLlamaServerExecutable()) {
+    const llama = await ensureBundledLlamaServer()
+    if (llama) return llama
+    // Bundled llama-server is present, but no .gguf model is downloaded yet;
+    // the First-Run setup UI in the renderer will guide the user.
+    return null
+  }
+
+  // Fallback for setups without a bundled llama-server binary
+  await ensureOllamaService()
+  return null
+}
+
+function emitDownloadProgress(progress: LlamaDownloadProgress): void {
+  mainWindow?.webContents.send('llama-cpp:download-progress', progress)
+}
+
+async function activateLlamaModelInBackend(server: ActiveLlamaServer): Promise<void> {
+  if (resolveBackendPath()) {
+    await stopBackendProcess()
+    startBackend(server)
+    return
+  }
+  // Dev mode without bundled binary: register the model on the running backend's
+  // llama_cpp provider so GET /api/v1/system/llm/models exposes it immediately.
+  try {
+    const res = await fetch(
+      'http://127.0.0.1:8000/api/v1/system/llm/providers/config/llama_cpp/models',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: server.modelId }),
+      }
+    )
+    if (!res.ok) {
+      console.warn('Could not register llama_cpp model in dev backend:', res.status, await res.text())
+    }
+  } catch (err) {
+    console.warn('Backend unreachable when registering llama_cpp model:', err)
+  }
+}
+
+function registerDesktopIpcHandlers(): void {
+  ipcMain.handle('desktop:get-setup-status', () => ({
+    isDesktop: true,
+    hasLlamaBinary: Boolean(findLlamaServerExecutable()),
+    models: listLocalGgufModels(),
+    activeLlama: getActiveLlamaServer(),
+  }))
+
+  ipcMain.handle('desktop:list-llama-models', () => getLlamaModelsCatalog())
+
+  const runModelDownload = async (modelId?: string) => {
+    try {
+      const model = modelId
+        ? await downloadGgufModel(modelId, emitDownloadProgress)
+        : await downloadDefaultGgufModel(emitDownloadProgress)
+      emitDownloadProgress({
+        status: 'starting',
+        modelName: model.id,
+        downloadedBytes: 0,
+        totalBytes: null,
+        percent: 100,
+      })
+      const server = await startLlamaServer(model.path, model.id)
+      if (!server) {
+        throw new Error('Downloaded model, but llama-server failed to start. Check llama-cpp.log.')
+      }
+      await activateLlamaModelInBackend(server)
+      emitDownloadProgress({
+        status: 'ready',
+        modelName: model.id,
+        downloadedBytes: 0,
+        totalBytes: null,
+        percent: 100,
+      })
+      return { ok: true, modelId: server.modelId, baseUrl: server.baseUrl, port: server.port }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to download model.'
+      emitDownloadProgress({
+        status: 'error',
+        modelName: modelId || 'Qwen2.5-3B-Instruct-Q4_K_M',
+        downloadedBytes: 0,
+        totalBytes: null,
+        percent: null,
+        detail: message,
+      })
+      return { ok: false, error: message }
+    }
+  }
+
+  ipcMain.handle('desktop:download-default-model', () => runModelDownload())
+  ipcMain.handle('desktop:download-gguf-model', (_event, modelId: string) => runModelDownload(modelId))
+  ipcMain.handle('desktop:cancel-gguf-download', () => cancelGgufDownload())
+
+  ipcMain.handle('desktop:delete-gguf-model', (_event, modelId: string) => {
+    try {
+      deleteGgufModel(modelId)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to delete model.' }
+    }
   })
-  if (response === 0) void shell.openExternal('https://ollama.com/download')
+
+  ipcMain.handle('desktop:switch-llama-model', async (_event, modelId: string) => {
+    try {
+      const local = listLocalGgufModels().find(m => m.id === modelId)
+      if (!local) {
+        return { ok: false, error: `Model ${modelId} not found on disk.` }
+      }
+      const server = await startLlamaServer(local.path, local.id)
+      if (!server) {
+        return { ok: false, error: 'Failed to start llama-server with selected model.' }
+      }
+      await activateLlamaModelInBackend(server)
+      return { ok: true, modelId: server.modelId, baseUrl: server.baseUrl, port: server.port }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to switch model.' }
+    }
+  })
+
+  ipcMain.handle('desktop:import-gguf-model', async () => {
+    try {
+      const result = await dialog.showOpenDialog({
+        title: 'Select a GGUF model file',
+        properties: ['openFile'],
+        filters: [{ name: 'GGUF Models', extensions: ['gguf'] }],
+      })
+      if (result.canceled || result.filePaths.length === 0) {
+        return { ok: false, error: 'cancelled' }
+      }
+      const imported = importLocalGgufModel(result.filePaths[0])
+      const server = await startLlamaServer(imported.path, imported.id)
+      if (!server) {
+        throw new Error('Imported model, but llama-server failed to start. Check llama-cpp.log.')
+      }
+      await activateLlamaModelInBackend(server)
+      return { ok: true, modelId: server.modelId, baseUrl: server.baseUrl, port: server.port }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to import model.'
+      return { ok: false, error: message }
+    }
+  })
 }
 
 function createWindow(): void {
@@ -119,6 +309,10 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
     },
+  })
+  mainWindow = win
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
   })
 
   win.on('ready-to-show', () => {
@@ -206,14 +400,15 @@ function createWindow(): void {
 app.whenReady().then(async () => {
   captureAppLog()
   buildMenu()
+  registerDesktopIpcHandlers()
   if (process.platform === 'darwin' && app.dock) {
     const dockIconPath = join(__dirname, '../../resources/icon.png')
     if (existsSync(dockIconPath)) {
       app.dock.setIcon(dockIconPath)
     }
   }
-  startBackend()
-  void startOllama()
+  const llamaServer = await startLocalInference()
+  startBackend(llamaServer)
   createWindow()
 })
 
@@ -234,6 +429,7 @@ app.on('will-quit', () => {
     }
     backendProcess = null
   }
+  stopOwnedLlamaServer()
   stopOwnedOllama()
 })
 

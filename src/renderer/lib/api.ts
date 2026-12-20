@@ -716,6 +716,63 @@ export async function saveProfile(payload: {
   return body as UserProfile
 }
 
+export interface SigningCertificateStatus {
+  configured: boolean
+  mode?: 'os' | 'p12' | null
+  fingerprint?: string | null
+  subject_cn?: string | null
+  issuer_cn?: string | null
+  valid_until?: string | null
+  filename?: string | null
+  os_store_supported?: boolean
+}
+
+export interface OSCertificateItem {
+  fingerprint: string
+  subject_cn?: string | null
+  issuer_cn?: string | null
+  valid_until?: string | null
+  key_type?: string | null
+}
+
+export interface OSCertificateListResponse {
+  supported: boolean
+  certificates: OSCertificateItem[]
+}
+
+export async function fetchSigningCertificateStatus(): Promise<SigningCertificateStatus> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate`)
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as SigningCertificateStatus
+}
+
+export async function fetchOSCertificates(): Promise<OSCertificateListResponse> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate/os`)
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as OSCertificateListResponse
+}
+
+export async function selectOSCertificate(fingerprint: string): Promise<SigningCertificateStatus> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate/os`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fingerprint }),
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as SigningCertificateStatus
+}
+
+export async function deleteSigningCertificate(): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate`, {
+    method: 'DELETE',
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+}
+
 // ── Periodic reports (contracts/path/reporting.yaml) ─────────────────────────
 
 export type PeriodType = 'monthly' | 'quarterly' | 'annual'
