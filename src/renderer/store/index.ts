@@ -222,7 +222,12 @@ export const useStore = create<AppStore>((set, get) => ({
 
   setActiveTab: (activeTab) => set({ activeTab }),
   setPreviewPath: (previewPath) => set({ previewPath }),
-  setActiveTemplateId: (activeTemplateId) => set({ activeTemplateId }),
+  setActiveTemplateId: (activeTemplateId) => set(state => ({
+    activeTemplateId,
+    ...(activeTemplateId !== null && state.selectedFillIds.length === 0
+      ? { selectedFillIds: [activeTemplateId] }
+      : {}),
+  })),
   setSelectedFieldId: (selectedFieldId) => set({ selectedFieldId }),
   setNarrativeText: (text) =>
     set(state => ({

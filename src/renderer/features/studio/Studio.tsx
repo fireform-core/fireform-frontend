@@ -27,6 +27,8 @@ export function Studio() {
     upsertTemplate,
     activeTemplateId,
     setActiveTemplateId,
+    selectedFillIds,
+    toggleFillSelection,
     selectedFieldId,
     setSelectedFieldId,
     setPreviewPath,
@@ -38,6 +40,8 @@ export function Studio() {
     upsertTemplate: s.upsertTemplate,
     activeTemplateId: s.activeTemplateId,
     setActiveTemplateId: s.setActiveTemplateId,
+    selectedFillIds: s.selectedFillIds,
+    toggleFillSelection: s.toggleFillSelection,
     selectedFieldId: s.selectedFieldId,
     setSelectedFieldId: s.setSelectedFieldId,
     setPreviewPath: s.setPreviewPath,
@@ -379,16 +383,18 @@ export function Studio() {
     }
   }
 
-  // Handle Auto-Fill Form
+  // Fill templates sequentially so one local model request completes before the next begins.
   const handleFillForm = async () => {
     if (!narrativeText.trim()) {
       setStatusMessage({ text: 'Please enter incident narrative or notes.', type: 'error' })
       return
     }
 
-    const tplId = activeTemplate?.id ?? null
-    if (!tplId) {
-      setStatusMessage({ text: 'Please select or register a template first.', type: 'error' })
+    const selectedTemplates = selectedFillIds
+      .map(id => templates.find(template => template.id === id))
+      .filter((template): template is Template => Boolean(template))
+    if (!selectedTemplates.length) {
+      setStatusMessage({ text: 'Please select at least one template to fill.', type: 'error' })
       return
     }
     if (!selectedLLM) {
@@ -397,28 +403,60 @@ export function Studio() {
     }
 
     setIsFilling(true)
-    setStatusMessage({ text: 'Running LLM pipeline to fill document...', type: 'info' })
-    try {
-      const res: any = await fillTemplate({
-        template_id: tplId,
-        input_text: narrativeText.trim(),
-        provider: selectedLLM.provider,
-        model: selectedLLM.model,
-        language,
-      })
+    const successfulTemplates: Template[] = []
+    const failures: string[] = []
+    let activeTemplateOutputPath: string | null = null
+    let lastOutputPath: string | null = null
+    const inputText = narrativeText.trim()
 
-      const outPath = typeof res?.output_pdf_path === 'string' ? res.output_pdf_path : ''
-      if (outPath) {
-        setPreviewPath(outPath)
-        setUploadedPdfPath(outPath)
-        setFilledOutputPath(outPath)
-        saveLastOutputPath(outPath)
-        setLastFillTime(Date.now())
-        useStore.getState().markNarrativeFilled()
-        setStatusMessage({ text: 'Document filled and PDF created!', type: 'success' })
+    for (const [index, template] of selectedTemplates.entries()) {
+      setStatusMessage({
+        text: `Filling ${template.name || 'Untitled'} (${index + 1}/${selectedTemplates.length})...`,
+        type: 'info',
+      })
+      try {
+        const result = await fillTemplate({
+          template_id: template.id,
+          input_text: inputText,
+          provider: selectedLLM.provider,
+          model: selectedLLM.model,
+          language,
+        })
+        const outputPath = typeof result.output_pdf_path === 'string' ? result.output_pdf_path : ''
+        if (!outputPath) throw new Error('The server did not return a generated PDF path.')
+
+        successfulTemplates.push(template)
+        lastOutputPath = outputPath
+        if (template.id === activeTemplate?.id) activeTemplateOutputPath = outputPath
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Unknown error.'
+        failures.push(`${template.name || 'Untitled'}: ${detail}`)
       }
-    } catch (err: any) {
-      setStatusMessage({ text: `Fill failed: ${err.message}`, type: 'error' })
+    }
+
+    try {
+      if (lastOutputPath) {
+        setPreviewPath(lastOutputPath)
+        saveLastOutputPath(lastOutputPath)
+        useStore.getState().markNarrativeFilled()
+      }
+      if (activeTemplateOutputPath) {
+        setUploadedPdfPath(activeTemplateOutputPath)
+        setFilledOutputPath(activeTemplateOutputPath)
+        setLastFillTime(Date.now())
+      }
+
+      const completed = successfulTemplates.length
+      const total = selectedTemplates.length
+      const summary = `${completed}/${total} templates filled.`
+      const failureDetails = failures.length ? ` ${failures.join('; ')}` : ''
+      setStatusMessage({
+        text: `${summary}${failureDetails}`,
+        type: failures.length ? (completed ? 'info' : 'error') : 'success',
+      })
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Unknown error.'
+      setStatusMessage({ text: `Templates filled, but results could not be saved: ${detail}`, type: 'error' })
     } finally {
       setIsFilling(false)
     }
@@ -485,6 +523,9 @@ export function Studio() {
           onRegisterTemplate={activeTemplate ? handleSaveTemplate : handleRegisterTemplate}
           isExistingTemplate={Boolean(activeTemplate)}
           isRegistering={isRegistering}
+          templates={templates}
+          selectedTemplateIds={selectedFillIds}
+          onToggleTemplate={toggleFillSelection}
           narrativeText={narrativeText}
           onNarrativeChange={setNarrativeText}
           isRecording={sttState === 'recording'}

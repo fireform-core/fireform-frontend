@@ -17,7 +17,7 @@ import {
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { cn } from '../../lib/utils'
-import type { FieldRow } from '../../types'
+import type { FieldRow, Template } from '../../types'
 import { FIELD_TYPES, TYPE_VALUE_TO_LABEL } from '../../lib/constants'
 import { useTranslation } from '../../lib/i18n'
 
@@ -42,6 +42,9 @@ interface StudioSidebarProps {
   onRegisterTemplate: () => void
   isExistingTemplate: boolean
   isRegistering: boolean
+  templates: Template[]
+  selectedTemplateIds: number[]
+  onToggleTemplate: (id: number) => void
   // Filler Props
   narrativeText: string
   onNarrativeChange: (text: string) => void
@@ -76,6 +79,9 @@ export function StudioSidebar({
   onRegisterTemplate,
   isExistingTemplate,
   isRegistering,
+  templates,
+  selectedTemplateIds,
+  onToggleTemplate,
   narrativeText,
   onNarrativeChange,
   isRecording,
@@ -327,6 +333,40 @@ export function StudioSidebar({
           </div>
         )}
 
+        {mode === 'filler' && (
+          <div className="space-y-2 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+                {t.studio.templatesToFill}
+              </span>
+              <span className="text-[11px] text-zinc-500">
+                {t.studio.selectedTemplateCount.replace('{count}', String(selectedTemplateIds.length))}
+              </span>
+            </div>
+            {templates.length ? (
+              <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border border-zinc-200 bg-white p-2">
+                {templates.map(template => (
+                  <label
+                    key={template.id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedTemplateIds.includes(template.id)}
+                      disabled={isFilling}
+                      onChange={() => onToggleTemplate(template.id)}
+                      className="accent-zinc-900"
+                    />
+                    <span className="truncate">{template.name || 'Untitled'}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500">{t.studio.noTemplatesAvailable}</p>
+            )}
+          </div>
+        )}
+
         {/* Section 2: Fields List (Photo 1 Matching) */}
         {/* Fields and Field Properties are template-building tools: Builder mode only */}
         {mode === 'builder' && (<>
@@ -526,11 +566,15 @@ export function StudioSidebar({
         ) : (
           <Button
             onClick={onFillForm}
-            disabled={isFilling || (!narrativeText.trim() && !selectedFieldId)}
+            disabled={isFilling || !narrativeText.trim() || selectedTemplateIds.length === 0}
             className="w-full bg-zinc-950 hover:bg-zinc-800 text-white font-semibold h-10 text-sm shadow-sm rounded-md"
           >
             <Sparkles className="w-4 h-4 mr-2 text-amber-300" />
-            {isFilling ? t.studio.fillingDocument : t.studio.autoFillBtn}
+            {isFilling
+              ? selectedTemplateIds.length > 1 ? t.studio.fillingTemplates : t.studio.fillingDocument
+              : selectedTemplateIds.length > 1
+                ? t.studio.autoFillMultipleBtn.replace('{count}', String(selectedTemplateIds.length))
+                : t.studio.autoFillBtn}
           </Button>
         )}
       </div>
