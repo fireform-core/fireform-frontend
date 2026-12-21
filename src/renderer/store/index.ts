@@ -52,7 +52,6 @@ export interface ActiveReport {
 
 // Unsaved Studio Builder draft. Memory only (never localStorage) so it survives tab switches.
 export interface StudioDraft {
-  mode: 'builder' | 'filler'
   templateName: string
   templateDescription: string
   fieldRows: FieldRow[]
@@ -67,9 +66,8 @@ export interface StudioDraft {
   descriptionEdited: boolean
 }
 
-function createEmptyStudioDraft(mode: StudioDraft['mode'] = 'filler'): StudioDraft {
+function createEmptyStudioDraft(): StudioDraft {
   return {
-    mode,
     templateName: '',
     templateDescription: '',
     fieldRows: [createEmptyFieldRow()],
@@ -146,11 +144,11 @@ export function selectHasUnsavedWork(state: AppStore): boolean {
 export const useStore = create<AppStore>((set, get) => ({
   templates: loadTemplates(),
   selectedFillIds: [],
-  activeTab: 'studio',
+  activeTab: 'fillForms',
   previewPath: loadLastOutputPath() || '',
   activeTemplateId: null,
   selectedFieldId: null,
-  // Studio narrative: kept in memory only (may contain incident PII), survives tab switches
+  // Incident narrative (Fill Forms): kept in memory only (may contain incident PII), survives tab switches
   narrativeText: '',
   narrativeDirty: false,
   studioDraft: createEmptyStudioDraft(),
@@ -238,12 +236,7 @@ export const useStore = create<AppStore>((set, get) => ({
         fieldRows: typeof rows === 'function' ? rows(state.studioDraft.fieldRows) : rows,
       },
     })),
-  // Discard the draft; keeps the Builder/Filler mode the user is in
-  resetStudioDraft: () =>
-    set(state => ({
-      selectedFieldId: null,
-      studioDraft: createEmptyStudioDraft(state.studioDraft.mode),
-    })),
+  resetStudioDraft: () => set({ selectedFieldId: null, studioDraft: createEmptyStudioDraft() }),
   setSelectedLLM: (selectedLLM) => {
     saveSelectedLLM(selectedLLM)
     set({ selectedLLM })

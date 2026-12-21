@@ -574,6 +574,92 @@ export async function fillTemplate(payload: {
   return body as Record<string, unknown>
 }
 
+// --- Fill Forms page: field list, AI extraction, live preview, export -------
+
+export interface FieldBox {
+  page: number
+  // Fractions of the displayed page, top-left origin
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface FormField {
+  // PDF widget name: the key used in FormValues
+  name: string
+  label: string
+  type: 'text' | 'checkbox' | 'radio' | 'choice'
+  required: boolean
+  multiline: boolean
+  options: string[]
+  boxes: FieldBox[]
+}
+
+// Answers for one template. Checkboxes hold "Yes" or "Off"; a radio group one of its options.
+export type FormValues = Record<string, string>
+
+async function postJson(path: string, payload: unknown, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  }).catch((error: Error) => {
+    // A cancelled request is the caller's own doing; anything else means no answer came back
+    if (error.name === 'AbortError') throw error
+    throw new Error('The FireForm backend did not respond. Check that it is running, then retry.')
+  })
+  if (!response.ok) throw new Error(extractErrorMessage(await parseJsonResponse(response), response.status))
+  return response
+}
+
+export async function fetchTemplateFields(templateId: number): Promise<FormField[]> {
+  const response = await fetch(`${API_BASE_URL}/templates/${templateId}/fields`)
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return ((body as Record<string, unknown>)['fields'] as FormField[]) || []
+}
+
+// Ask the LLM for one template's answers. Nothing is saved until exportForm.
+export async function extractFormValues(payload: {
+  template_id: number
+  input_text: string
+  provider?: string
+  model?: string
+  language?: string
+}): Promise<FormValues> {
+  const response = await postJson('/forms/extract', payload)
+  return ((await response.json()) as { values?: FormValues }).values || {}
+}
+
+// The template PDF with `values` written in, for the on-screen preview
+export async function previewFormPdf(
+  templateId: number,
+  values: FormValues,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  const response = await postJson('/forms/preview', { template_id: templateId, values }, signal)
+  return response.arrayBuffer()
+}
+
+export async function exportForm(
+  templateId: number,
+  values: FormValues,
+  inputText: string
+): Promise<{ output_pdf_path: string; signing_warning: string | null }> {
+  const response = await postJson('/forms/export', {
+    template_id: templateId,
+    values,
+    input_text: inputText,
+  })
+  const body = (await response.json()) as Record<string, unknown>
+  const path = (body['output_pdf_path'] as string) || ''
+  // Never report a save that cannot be pointed at
+  if (!path) throw new Error('The backend did not say where the PDF was saved.')
+  return { output_pdf_path: path, signing_warning: (body['signing_warning'] as string) || null }
+}
+
 export function getTranscribeWsUrl(options?: { language?: string; translate?: boolean }): string {
   const wsBase = API_BASE_URL.replace(/^http/, 'ws')
   const params = new URLSearchParams()
