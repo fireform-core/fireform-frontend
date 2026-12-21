@@ -73,7 +73,14 @@ jobs:
           mkdir -p /tmp/llama-bin
           gh release download "$LLAMA_TAG" --repo ggml-org/llama.cpp --pattern "$PATTERN" --dir /tmp/llama-bin
           if [ "${{ runner.os }}" = "Windows" ]; then
-            powershell -Command "Expand-Archive -Path '/tmp/llama-bin/*.zip' -DestinationPath '/tmp/llama-bin/extracted' -Force"
+            ZIP_FILE="$(find /tmp/llama-bin -maxdepth 1 -type f -name '*.zip' -print -quit)"
+            if [ -z "$ZIP_FILE" ]; then
+              echo "No Windows llama.cpp archive found in /tmp/llama-bin" >&2
+              exit 1
+            fi
+            LLAMA_ZIP_PATH="$(cygpath -w "$ZIP_FILE")" \
+              LLAMA_EXTRACT_PATH="$(cygpath -w /tmp/llama-bin/extracted)" \
+              powershell -NoProfile -Command 'Expand-Archive -LiteralPath $env:LLAMA_ZIP_PATH -DestinationPath $env:LLAMA_EXTRACT_PATH -Force'
             find /tmp/llama-bin/extracted -type f \( -name "llama-server.exe" -o -name "*.dll" \) -exec cp {} bin/ \;
             test -f bin/llama-server.exe
           else
