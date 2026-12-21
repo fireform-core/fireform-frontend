@@ -156,6 +156,7 @@ export function Studio() {
     const { seededTemplateId } = useStore.getState().studioDraft
     if (activeTemplate && activeTemplate.id !== seededTemplateId) {
       setTemplateName(activeTemplate.name)
+      setTemplateDescription(activeTemplate.description || '')
 
       setUploadedPdfPath(activeTemplate.pdf_path)
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -181,6 +182,7 @@ export function Studio() {
     } else if (!activeTemplate && seededTemplateId !== null) {
       // Switched to "New Template": clear the previous template's data
       setTemplateName('')
+      setTemplateDescription('')
       setUploadedPdfPath(null)
       setFilledOutputPath(null)
       resetRows()
@@ -360,12 +362,17 @@ export function Studio() {
       const sendFields = draft.fieldsEdited && Object.keys(fieldsDict).length > 0
       const updated = await updateTemplate(activeTemplate.id, {
         name: templateName.trim(),
+        ...(draft.descriptionEdited ? { description: templateDescription.trim() } : {}),
         ...(sendFields ? { fields: fieldsDict } : {}),
       })
 
       upsertTemplate({
         ...activeTemplate,
         name: (updated['name'] as string) || templateName.trim(),
+        description:
+          typeof updated['description'] === 'string'
+            ? updated['description']
+            : templateDescription.trim(),
         pdf_path: (updated['pdf_path'] as string) || activeTemplate.pdf_path,
         fields: (updated['fields'] as Template['fields']) || activeTemplate.fields,
         field_count: typeof updated['field_count'] === 'number' ? updated['field_count'] : undefined,

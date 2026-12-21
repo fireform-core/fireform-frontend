@@ -218,7 +218,7 @@ export async function createTemplate(payload: {
 // PUT /templates/{id}: only the keys sent are changed; pdf_path is kept as-is.
 export async function updateTemplate(
   id: number,
-  payload: { name?: string; fields?: Record<string, unknown> }
+  payload: { name?: string; description?: string; fields?: Record<string, unknown> }
 ): Promise<Record<string, unknown>> {
   const response = await fetch(`${API_BASE_URL}/templates/${id}`, {
     method: 'PUT',
