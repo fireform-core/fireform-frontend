@@ -68,7 +68,7 @@ export function ReviewBar() {
     )
   } else if (step === 4) {
     action = (
-      <Button size="lg" disabled={busy} onClick={() => void session.exportAll(unsaved)}>
+      <Button size="lg" disabled={busy || session.recording} onClick={() => void session.exportAll(unsaved)}>
         {busy ? t.fillForms.saving : countText(unsaved.length, t.fillForms.exportOne, t.fillForms.exportMany)}
       </Button>
     )

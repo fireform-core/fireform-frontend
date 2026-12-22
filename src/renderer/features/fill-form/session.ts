@@ -295,6 +295,6 @@ export function currentStep(session: Pick<FillSession, 'screen' | 'selectedIds' 
 }
 
 // Answers typed or extracted but not yet in a saved PDF (asked about before the window closes)
-export function hasUnsavedAnswers(session: Pick<FillSession, 'selectedIds' | 'docs'>): boolean {
-  return session.selectedIds.some(id => hasAnswers(session.docs[id]) && session.docs[id]?.saved.status !== 'done')
+export function hasUnsavedAnswers(session: Pick<FillSession, 'docs'>): boolean {
+  return Object.values(session.docs).some(doc => hasAnswers(doc) && doc.saved.status !== 'done')
 }
