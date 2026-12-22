@@ -367,6 +367,17 @@ export function DocumentViewer({
               </Button>
             </div>
           )}
+          {frameUrl && (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={handleOpenExternal}
+              className="text-zinc-700 hover:text-zinc-900 bg-white text-[11px] h-7"
+            >
+              <ExternalLink className="w-3 h-3 mr-1" />
+              {t.studio.openExternal}
+            </Button>
+          )}
         </div>
       </div>
 
