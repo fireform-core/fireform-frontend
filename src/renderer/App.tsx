@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  FilePen,
   Layers,
   FileText,
   History,
@@ -10,6 +11,8 @@ import {
 import { useStore, selectHasUnsavedWork } from './store'
 import { waitForBackend, fetchTemplates, fetchLLMModels } from './lib/api'
 import { Studio } from './features/studio/Studio'
+import { FillForms } from './features/fill-form/FillForms'
+import { hasUnsavedAnswers, useFillSession } from './features/fill-form/session'
 import { TemplatesList } from './features/templates-list/TemplatesList'
 import { LoadingScreen } from './components/LoadingScreen'
 import { DesktopSetupModal } from './components/DesktopSetupModal'
@@ -21,7 +24,8 @@ import { cn } from './lib/utils'
 import { useTranslation } from './lib/i18n'
 
 const NAV_ITEMS = [
-  { id: 'studio', label: 'Studio & Workspace', icon: Layers },
+  { id: 'fillForms', label: 'Fill Forms', icon: FilePen },
+  { id: 'studio', label: 'Studio', icon: Layers },
   { id: 'templatesList', label: 'Templates Library', icon: FileText },
   { id: 'submissions', label: 'Submissions & Analytics', icon: History },
   { id: 'reports', label: 'Reports', icon: FileChartColumn },
@@ -94,11 +98,11 @@ export function App() {
     })
   }, [])
 
-  // Warn before a reload / window close drops unsaved Studio work. Electron cancels the unload
+  // Warn before a reload / window close drops unsaved Studio work or form answers. Electron cancels the unload
   // silently, so src/main shows the Leave/Stay dialog on 'will-prevent-unload'.
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!selectHasUnsavedWork(useStore.getState())) return
+      if (!selectHasUnsavedWork(useStore.getState()) && !hasUnsavedAnswers(useFillSession.getState())) return
       e.preventDefault()
       e.returnValue = ''
     }
@@ -127,7 +131,7 @@ export function App() {
         <nav className="flex items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200 text-xs">
           {NAV_ITEMS.map(item => {
             const Icon = item.icon
-            const isActive = activeTab === item.id || (item.id === 'studio' && activeTab === 'fillForm')
+            const isActive = activeTab === item.id
             const navLabel = t.nav[item.id as keyof typeof t.nav] || item.label
             return (
               <button
@@ -153,7 +157,11 @@ export function App() {
       </header>
       {modelDownload && modelDownload.status !== 'cancelled' && (
         <div
-          className="fixed bottom-4 right-4 z-50 w-80 rounded-xl border border-zinc-200 bg-white p-3 shadow-xl"
+          className={cn(
+            'fixed right-4 z-50 w-80 rounded-xl border border-zinc-200 bg-white p-3 shadow-xl',
+            // Fill Forms keeps its next-step button in the bottom-right corner
+            activeTab === 'fillForms' ? 'bottom-32' : 'bottom-4'
+          )}
           role="status"
           aria-live="polite"
           onClick={() => setActiveTab('settings')}
@@ -229,9 +237,8 @@ export function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 flex overflow-hidden">
-        {(activeTab === 'studio' || activeTab === 'fillForm' || activeTab === 'createTemplate') && (
-          <Studio />
-        )}
+        {activeTab === 'fillForms' && <FillForms />}
+        {(activeTab === 'studio' || activeTab === 'createTemplate') && <Studio />}
         {activeTab === 'templatesList' && (
           <div className="flex-1 overflow-auto p-6 bg-zinc-50">
             <div className="max-w-6xl mx-auto">

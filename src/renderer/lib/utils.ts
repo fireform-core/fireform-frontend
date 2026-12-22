@@ -45,6 +45,11 @@ export function pluralize(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+// Picks the singular or plural translation and fills in its {count} placeholder
+export function countText(count: number, one: string, many: string): string {
+  return (count === 1 ? one : many).replace('{count}', String(count))
+}
+
 export function normalizeFieldType(value: string): string {
   return FIELD_TYPES.some(t => t.value === value) ? value : 'string'
 }

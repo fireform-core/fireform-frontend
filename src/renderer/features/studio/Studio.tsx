@@ -1,22 +1,16 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useStore } from '../../store'
 import type { FieldRow, Template } from '../../types'
 import { DocumentViewer } from './DocumentViewer'
 import { StudioSidebar } from './StudioSidebar'
 import { useFieldRows } from '../template-builder/hooks'
-import { useSpeechRecording } from '../fill-form/hooks'
 import {
   uploadTemplatePdf,
   createTemplate,
   updateTemplate,
   makeFillable,
   fetchTemplates,
-
-  fillTemplate,
 } from '../../lib/api'
-import { saveLastOutputPath } from '../../lib/storage'
-import { WeatherModal } from '../weather-forecast/WeatherForecast'
-import { ZipcodeModal } from '../zipcode-resolver/ZipcodeResolver'
 import { DEFAULT_TEMPLATE_DIRECTORY, MAX_TEMPLATE_PDF_BYTES } from '../../lib/constants'
 import { formatBytes } from '../../lib/utils'
 
@@ -29,9 +23,6 @@ export function Studio() {
     setActiveTemplateId,
     selectedFieldId,
     setSelectedFieldId,
-    setPreviewPath,
-    narrativeText,
-    setNarrativeText,
   } = useStore(s => ({
     templates: s.templates,
     setTemplates: s.setTemplates,
@@ -40,39 +31,22 @@ export function Studio() {
     setActiveTemplateId: s.setActiveTemplateId,
     selectedFieldId: s.selectedFieldId,
     setSelectedFieldId: s.setSelectedFieldId,
-    setPreviewPath: s.setPreviewPath,
-    narrativeText: s.narrativeText,
-    setNarrativeText: s.setNarrativeText,
   }))
 
   // The unsaved Builder draft lives in the store (memory only) so it survives tab switches
   const draft = useStore(s => s.studioDraft)
   const setDraft = useStore(s => s.setStudioDraft)
   const setStudioFieldRows = useStore(s => s.setStudioFieldRows)
-  const { mode, templateName, templateDescription, selectedFile, uploadedPdfPath } = draft
-  const setMode = (next: typeof mode) => setDraft({ mode: next })
+  const { templateName, templateDescription, selectedFile, uploadedPdfPath } = draft
   const setTemplateName = (name: string) => setDraft({ templateName: name })
   const setTemplateDescription = (description: string) =>
     setDraft({ templateDescription: description, descriptionEdited: true })
   const setSelectedFile = (file: File | null) => setDraft({ selectedFile: file })
   const setUploadedPdfPath = (path: string | null) => setDraft({ uploadedPdfPath: path })
 
-  // Filler state
-  const selectedLLM = useStore(s => s.selectedLLM)
-  const language = useStore(s => s.language)
-  const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
-
   // Modals & Loaders
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
-  const [isFilling, setIsFilling] = useState(false)
-  const [lastFillTime, setLastFillTime] = useState<number>(0)
-  // The actual filled output path from the last successful fill — the only
-  // path the viewer treats as "filled". (uploadedPdfPath is overloaded:
-  // template path, upload path and fill output all flow through it.)
-  const [filledOutputPath, setFilledOutputPath] = useState<string | null>(null)
-  const [isWeatherOpen, setIsWeatherOpen] = useState(false)
-  const [isZipcodeOpen, setIsZipcodeOpen] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null)
 
   const { fieldRows, seedFromApiFields, resetRows, ...rowEdits } = useFieldRows([draft.fieldRows, setStudioFieldRows])
@@ -95,53 +69,6 @@ export function Studio() {
     rowEdits.updateRowById(id, updates)
   }
 
-  // Hook for voice transcription
-  const baseNarrativeRef = useRef('')
-
-  const {
-    sttState,
-    sttStatus,
-    start: startRecordingRaw,
-    stop: stopRecording,
-  } = useSpeechRecording(
-    transcript => {
-      if (transcript) {
-        const clean = transcript.replace(/\s+/g, ' ').trim()
-        const base = baseNarrativeRef.current
-        const combined = base ? `${base}\n${clean}` : clean
-        setNarrativeText(combined)
-        baseNarrativeRef.current = combined
-        setStatusMessage({ text: 'Voice transcript added to narrative.', type: 'success' })
-      }
-    },
-    {
-      onInterim: interim => {
-        if (interim) {
-          const clean = interim.replace(/\s+/g, ' ').trim()
-          const base = baseNarrativeRef.current
-          setNarrativeText(base ? `${base}\n${clean}` : clean)
-        }
-      },
-    }
-  )
-
-  const startRecording = () => {
-    baseNarrativeRef.current = narrativeText.trim()
-    void startRecordingRaw()
-  }
-
-  // Surface recorder progress and failures (permission denied, no speech, ...) in the status banner
-  useEffect(() => {
-    if (!sttStatus || sttStatus === 'Transcription added.') return
-    // In-progress states are shown on the dictation button itself
-    if (/^(Recording|Paused|Finishing capture|Whisper offline)/.test(sttStatus)) return
-    const isError = /denied|failed|not available|no speech|nothing recorded/i.test(sttStatus)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatusMessage({ text: `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
-  }, [sttStatus])
-
-
-
   // Active template from the store; null means "new template" (clean slate)
   const activeTemplate = useMemo(() => {
     if (activeTemplateId) {
@@ -158,9 +85,6 @@ export function Studio() {
       setTemplateName(activeTemplate.name)
 
       setUploadedPdfPath(activeTemplate.pdf_path)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFilledOutputPath(null)
-
       // Seed fields from active template
       const fieldsObj = activeTemplate.fields || {}
       if (typeof fieldsObj === 'object') {
@@ -182,7 +106,6 @@ export function Studio() {
       // Switched to "New Template": clear the previous template's data
       setTemplateName('')
       setUploadedPdfPath(null)
-      setFilledOutputPath(null)
       resetRows()
       setSelectedFieldId(null)
       setSelectedFile(null)
@@ -209,7 +132,6 @@ export function Studio() {
       const res: any = await uploadTemplatePdf(file, DEFAULT_TEMPLATE_DIRECTORY)
       const path = typeof res?.pdf_path === 'string' ? res.pdf_path : ''
       setUploadedPdfPath(path)
-      setFilledOutputPath(null)
       setDraft({ pdfChanged: true })
       // Seed the field list from the fillable fields the backend extracted
       const fields = Array.isArray(res?.fields) ? res.fields : []
@@ -253,7 +175,6 @@ export function Studio() {
       const res: any = await makeFillable(path)
       const count = typeof res?.field_count === 'number' ? res.field_count : null
       setUploadedPdfPath(typeof res?.pdf_path === 'string' && res.pdf_path ? res.pdf_path : path)
-      setFilledOutputPath(null)
       // If the user manually edited fields, confirm before discarding them
       if (draft.fieldsEdited) {
         const ok = window.confirm(
@@ -379,51 +300,6 @@ export function Studio() {
     }
   }
 
-  // Handle Auto-Fill Form
-  const handleFillForm = async () => {
-    if (!narrativeText.trim()) {
-      setStatusMessage({ text: 'Please enter incident narrative or notes.', type: 'error' })
-      return
-    }
-
-    const tplId = activeTemplate?.id ?? null
-    if (!tplId) {
-      setStatusMessage({ text: 'Please select or register a template first.', type: 'error' })
-      return
-    }
-    if (!selectedLLM) {
-      setStatusMessage({ text: 'Select an available provider and model in Settings first.', type: 'error' })
-      return
-    }
-
-    setIsFilling(true)
-    setStatusMessage({ text: 'Running LLM pipeline to fill document...', type: 'info' })
-    try {
-      const res: any = await fillTemplate({
-        template_id: tplId,
-        input_text: narrativeText.trim(),
-        provider: selectedLLM.provider,
-        model: selectedLLM.model,
-        language,
-      })
-
-      const outPath = typeof res?.output_pdf_path === 'string' ? res.output_pdf_path : ''
-      if (outPath) {
-        setPreviewPath(outPath)
-        setUploadedPdfPath(outPath)
-        setFilledOutputPath(outPath)
-        saveLastOutputPath(outPath)
-        setLastFillTime(Date.now())
-        useStore.getState().markNarrativeFilled()
-        setStatusMessage({ text: 'Document filled and PDF created!', type: 'success' })
-      }
-    } catch (err: any) {
-      setStatusMessage({ text: `Fill failed: ${err.message}`, type: 'error' })
-    } finally {
-      setIsFilling(false)
-    }
-  }
-
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-100">
       {/* Status banner if active */}
@@ -458,15 +334,10 @@ export function Studio() {
           fields={fieldRows}
           pdfPath={uploadedPdfPath || activeTemplate?.pdf_path}
           onFileSelect={handleFileSelect}
-          isFilling={isFilling}
-          lastFillTime={lastFillTime}
-          filledPdfPath={filledOutputPath}
         />
 
         {/* Right Pane (1/3 width): Studio Sidebar */}
         <StudioSidebar
-          mode={mode}
-          onModeChange={setMode}
           templateName={templateName}
           onTemplateNameChange={setTemplateName}
           templateDescription={templateDescription}
@@ -485,43 +356,8 @@ export function Studio() {
           onRegisterTemplate={activeTemplate ? handleSaveTemplate : handleRegisterTemplate}
           isExistingTemplate={Boolean(activeTemplate)}
           isRegistering={isRegistering}
-          narrativeText={narrativeText}
-          onNarrativeChange={setNarrativeText}
-          isRecording={sttState === 'recording'}
-          isTranscribing={sttState === 'transcribing'}
-          onToggleRecording={() => {
-            if (sttState === 'recording') stopRecording()
-            else startRecording()
-          }}
-          onFillForm={handleFillForm}
-          isFilling={isFilling}
-          onOpenWeather={() => setIsWeatherOpen(true)}
-          onOpenZipcode={() => setIsZipcodeOpen(true)}
         />
       </div>
-
-      {/* Assistant Modals */}
-      <WeatherModal
-        isOpen={isWeatherOpen}
-        onClose={() => setIsWeatherOpen(false)}
-        initialLatitude={weatherCoords?.lat}
-        initialLongitude={weatherCoords?.lon}
-        onAgree={weatherText => {
-          setNarrativeText((prev: string) => (prev ? `${prev}\n\n[WEATHER CONDITIONS]\n${weatherText}` : weatherText))
-          setIsWeatherOpen(false)
-        }}
-      />
-
-      <ZipcodeModal
-        isOpen={isZipcodeOpen}
-        onClose={() => setIsZipcodeOpen(false)}
-        onFetchWeather={(lat, lon) => {
-          setWeatherCoords({ lat, lon })
-          setIsZipcodeOpen(false)
-          setIsWeatherOpen(true)
-          setStatusMessage({ text: `Address located at ${lat.toFixed(4)}, ${lon.toFixed(4)}`, type: 'info' })
-        }}
-      />
     </div>
   )
 }
