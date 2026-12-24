@@ -51,9 +51,6 @@ export function Reports() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">{t.reports.title}</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            {t.reports.subtitle}
-          </p>
         </div>
       </div>
 

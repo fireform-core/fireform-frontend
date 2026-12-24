@@ -8,11 +8,11 @@ import {
   FileChartColumn,
 } from 'lucide-react'
 import { useStore, selectHasUnsavedWork } from './store'
-import { waitForBackend, fetchTemplates, fetchBackendStatus, fetchLLMModels } from './lib/api'
-import type { BackendStatus } from './lib/api'
+import { waitForBackend, fetchTemplates, fetchLLMModels } from './lib/api'
 import { Studio } from './features/studio/Studio'
 import { TemplatesList } from './features/templates-list/TemplatesList'
 import { LoadingScreen } from './components/LoadingScreen'
+import { DesktopSetupModal } from './components/DesktopSetupModal'
 import { Submissions } from './features/submissions/Submissions'
 import { Reports } from './features/reports/Reports'
 import { PdfPreviewer } from './components/PdfPreviewer'
@@ -33,7 +33,6 @@ export function App() {
   const {
     activeTab,
     setActiveTab,
-    templates,
     modelDownload,
     modelDownloadController,
     notification,
@@ -42,7 +41,6 @@ export function App() {
   } = useStore(s => ({
     activeTab: s.activeTab,
     setActiveTab: s.setActiveTab,
-    templates: s.templates,
     modelDownload: s.modelDownload,
     modelDownloadController: s.modelDownloadController,
     notification: s.notification,
@@ -51,10 +49,7 @@ export function App() {
   }))
 
   const [ready, setReady] = useState(false)
-  const [backend, setBackend] = useState<{ status: BackendStatus; detail: string }>({
-    status: 'connected',
-    detail: '',
-  })
+  const [showDesktopSetup, setShowDesktopSetup] = useState(false)
   const downloadProgress = modelDownload?.progress
   const downloadPercentage = downloadProgress?.completed != null && downloadProgress.total
     ? Math.min(100, Math.round((downloadProgress.completed / downloadProgress.total) * 100))
@@ -74,16 +69,27 @@ export function App() {
       if (activeTemplateId === null && loaded[0]) setActiveTemplateId(loaded[0].id)
       setReady(true)
 
-      // Onboarding: check if default desktop model (qwen2.5:3b) is provisioned
+      // Onboarding: check if bundled llama.cpp needs initial .gguf setup,
+      // otherwise fall back to Ollama provisioning when running without bundled llama-server.
       try {
         const catalog = await fetchLLMModels()
-        const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
-        const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
-        if (!hasQwen) {
-          void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
+        const anyAvailable = catalog.providers.some(p => p.available && p.models.length > 0)
+        if (!anyAvailable && window.fireformDesktop) {
+          const setup = await window.fireformDesktop.getSetupStatus()
+          if (setup.hasLlamaBinary && setup.models.length === 0) {
+            setShowDesktopSetup(true)
+            return
+          }
+        }
+        if (!window.fireformDesktop) {
+          const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
+          const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
+          if (!hasQwen) {
+            void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
+          }
         }
       } catch {
-        // Backend or Ollama offline; onboarding can proceed later via Settings
+        // Backend or LLM offline; onboarding can proceed later via Settings
       }
     })
   }, [])
@@ -100,24 +106,6 @@ export function App() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [])
 
-  // Poll backend health so the header pill reflects reality.
-  useEffect(() => {
-    if (!ready) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout>
-    const poll = async () => {
-      const next = await fetchBackendStatus()
-      if (cancelled) return
-      setBackend(next)
-      timer = setTimeout(poll, 15000)
-    }
-    poll()
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [ready])
-
   if (!ready) return <LoadingScreen />
 
   return (
@@ -131,7 +119,7 @@ export function App() {
           </div>
           <span className="text-sm font-bold tracking-tight text-zinc-900">FireForm</span>
           <span className="text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
-            v1.1.2
+            v1.1.3
           </span>
         </div>
 
@@ -149,7 +137,7 @@ export function App() {
                 className={cn(
                   'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none',
                   isActive
-                    ? 'bg-white text-zinc-950 font-semibold shadow-xs border border-zinc-200/80'
+                    ? 'bg-white text-zinc-950 shadow-xs border border-zinc-200/80'
                     : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
                 )}
               >
@@ -160,34 +148,8 @@ export function App() {
           })}
         </nav>
 
-        {/* Right: Live Connection Status Pill (Photo 2 style: ● Saved · v1) */}
-        <div className="flex items-center gap-3">
-          <div
-            title={backend.detail}
-            className={cn(
-              'flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium',
-              backend.status === 'connected' && 'bg-emerald-50 border-emerald-200 text-emerald-800',
-              backend.status === 'degraded' && 'bg-amber-50 border-amber-200 text-amber-800',
-              backend.status === 'disconnected' && 'bg-red-50 border-red-200 text-red-700'
-            )}
-          >
-            <span
-              className={cn(
-                'w-1.5 h-1.5 rounded-full',
-                backend.status === 'connected' && 'bg-emerald-500 animate-pulse',
-                backend.status === 'degraded' && 'bg-amber-500',
-                backend.status === 'disconnected' && 'bg-red-500'
-              )}
-            />
-            <span>
-              {backend.status === 'connected' ? t.nav.connected : backend.status === 'degraded' ? t.nav.degraded : t.nav.disconnected}
-            </span>
-          </div>
-
-          <div className="text-[11px] font-mono text-zinc-400">
-            <span>{templates.length} {templates.length === 1 ? t.nav.template : t.nav.templates}</span>
-          </div>
-        </div>
+        {/* Right spacer to keep center navigation balanced */}
+        <div className="w-24 flex-shrink-0" aria-hidden="true" />
       </header>
       {modelDownload && modelDownload.status !== 'cancelled' && (
         <div
@@ -294,6 +256,12 @@ export function App() {
         {activeTab === 'pdfPreviewer' && <PdfPreviewer />}
         {activeTab === 'settings' && <Settings />}
       </main>
+      {showDesktopSetup && (
+        <DesktopSetupModal
+          onClose={() => setShowDesktopSetup(false)}
+          onOpenSettings={() => setActiveTab('settings')}
+        />
+      )}
     </div>
   )
 }

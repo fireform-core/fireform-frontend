@@ -15,7 +15,7 @@ const STEPS: Step[] = [
     doneAfter: 4500,
   },
   {
-    label: 'Connecting to Ollama',
+    label: 'Starting local AI engine',
     detail: 'Checking local AI inference service',
     doneAfter: 7500,
   },

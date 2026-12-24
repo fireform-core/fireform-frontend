@@ -8,6 +8,7 @@ export interface Template {
 }
 
 export interface FieldRow {
+  id: string
   name: string
   description?: string
   type: string

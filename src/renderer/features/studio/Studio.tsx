@@ -13,7 +13,6 @@ import {
   fetchTemplates,
 
   fillTemplate,
-  fetchProfile,
 } from '../../lib/api'
 import { saveLastOutputPath } from '../../lib/storage'
 import { WeatherModal } from '../weather-forecast/WeatherForecast'
@@ -28,8 +27,8 @@ export function Studio() {
     upsertTemplate,
     activeTemplateId,
     setActiveTemplateId,
-    selectedFieldKey,
-    setSelectedFieldKey,
+    selectedFieldId,
+    setSelectedFieldId,
     setPreviewPath,
     narrativeText,
     setNarrativeText,
@@ -39,8 +38,8 @@ export function Studio() {
     upsertTemplate: s.upsertTemplate,
     activeTemplateId: s.activeTemplateId,
     setActiveTemplateId: s.setActiveTemplateId,
-    selectedFieldKey: s.selectedFieldKey,
-    setSelectedFieldKey: s.setSelectedFieldKey,
+    selectedFieldId: s.selectedFieldId,
+    setSelectedFieldId: s.setSelectedFieldId,
     setPreviewPath: s.setPreviewPath,
     narrativeText: s.narrativeText,
     setNarrativeText: s.setNarrativeText,
@@ -85,17 +84,16 @@ export function Studio() {
     setDraft({ fieldsEdited: true })
     rowEdits.addRow()
   }
-  const removeRow = (index: number) => {
+  const removeRow = (id: string) => {
     setDraft({ fieldsEdited: true })
-    rowEdits.removeRow(index)
-  }
-  const updateRow = (index: number, updates: Partial<FieldRow>) => {
-    setDraft({ fieldsEdited: true })
-    // Selection is by name, so follow the selected row when Field Properties renames it
-    if (updates.name !== undefined && fieldRows[index]?.name === selectedFieldKey) {
-      setSelectedFieldKey(updates.name)
+    if (selectedFieldId === id) {
+      setSelectedFieldId(null)
     }
-    rowEdits.updateRow(index, updates)
+    rowEdits.removeRowById(id)
+  }
+  const updateRow = (id: string, updates: Partial<FieldRow>) => {
+    setDraft({ fieldsEdited: true })
+    rowEdits.updateRowById(id, updates)
   }
 
   // Hook for voice transcription
@@ -136,6 +134,8 @@ export function Studio() {
   // Surface recorder progress and failures (permission denied, no speech, ...) in the status banner
   useEffect(() => {
     if (!sttStatus || sttStatus === 'Transcription added.') return
+    // In-progress states are shown on the dictation button itself
+    if (/^(Recording|Paused|Finishing capture|Whisper offline)/.test(sttStatus)) return
     const isError = /denied|failed|not available|no speech|nothing recorded/i.test(sttStatus)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatusMessage({ text: `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
@@ -176,6 +176,7 @@ export function Studio() {
           resetRows()
         }
       }
+      setSelectedFieldId(null)
       setSelectedFile(null)
       setDraft({ fieldsEdited: false, pdfChanged: false, descriptionEdited: false, seededTemplateId: activeTemplate.id })
     } else if (!activeTemplate && seededTemplateId !== null) {
@@ -184,6 +185,7 @@ export function Studio() {
       setUploadedPdfPath(null)
       setFilledOutputPath(null)
       resetRows()
+      setSelectedFieldId(null)
       setSelectedFile(null)
       setDraft({ fieldsEdited: false, pdfChanged: false, descriptionEdited: false, seededTemplateId: null })
     }
@@ -398,18 +400,12 @@ export function Studio() {
     setIsFilling(true)
     setStatusMessage({ text: 'Running LLM pipeline to fill document...', type: 'info' })
     try {
-      let profileId: string | undefined
-      if (includeProfileContext) {
-        const profile = await fetchProfile()
-        profileId = profile?.profile_id
-        if (!profileId) throw new Error('No saved profile found. Add one in Settings or disable profile context.')
-      }
       const res: any = await fillTemplate({
         template_id: tplId,
         input_text: narrativeText.trim(),
         provider: selectedLLM.provider,
         model: selectedLLM.model,
-        ...(profileId ? { profile_id: profileId } : {}),
+        include_profile_context: includeProfileContext,
         language,
       })
 
@@ -484,8 +480,8 @@ export function Studio() {
           onAddField={addRow}
           onRemoveField={removeRow}
           onUpdateField={updateRow}
-          selectedFieldKey={selectedFieldKey}
-          onSelectField={setSelectedFieldKey}
+          selectedFieldId={selectedFieldId}
+          onSelectField={setSelectedFieldId}
           onMakeFillable={handleMakeFillable}
           isMakeFillableLoading={isMakeFillableLoading}
           onRegisterTemplate={activeTemplate ? handleSaveTemplate : handleRegisterTemplate}

@@ -1,16 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Cpu, Globe, Loader2, Plus, Save, Scale, Sparkles, Trash2, User } from 'lucide-react'
+import { Activity, CheckCircle2, Cpu, Globe, Loader2, Plus, RefreshCw, Save, Scale, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react'
 import { LegalModal } from './LegalSection'
+import { ServiceStatusModal } from './ServiceStatusModal'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
 import {
+  deleteSigningCertificate,
   describeLLMError,
+  fetchOSCertificates,
   fetchProfile,
+  fetchSigningCertificateStatus,
   saveProfile,
+  selectOSCertificate,
   type LLMProviderName,
+  type OSCertificateItem,
+  type SigningCertificateStatus,
 } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
+import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
 import { useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
@@ -76,13 +84,20 @@ interface ProfileState {
 export function Settings() {
   const { t, language } = useTranslation()
   const setLanguage = useStore(state => state.setLanguage)
+  const languageLabels: Record<SupportedLanguage, string> = {
+    en: t.settings.languageEnglish,
+    es: t.settings.languageSpanish,
+    ca: t.settings.languageCatalan,
+  }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
   const [legalOpen, setLegalOpen] = useState(false)
-  const [initialProvider, setInitialProvider] = useState<LLMProviderName>('ollama')
+  const [analyzerOpen, setAnalyzerOpen] = useState(false)
+  const [initialProvider, setInitialProvider] = useState<LLMProviderName>('llama_cpp')
   const [catalogError, setCatalogError] = useState('')
   const manageProvidersRef = useRef<HTMLButtonElement>(null)
   const legalButtonRef = useRef<HTMLButtonElement>(null)
+  const analyzerButtonRef = useRef<HTMLButtonElement>(null)
   const modalOpenerRef = useRef<HTMLElement | null>(null)
 
   const [profile, setProfile] = useState<ProfileState>({
@@ -94,6 +109,16 @@ export function Settings() {
   })
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileFeedback, setProfileFeedback] = useState<{
+    type: 'success' | 'error'
+    text: string
+  } | null>(null)
+
+  const [certStatus, setCertStatus] = useState<SigningCertificateStatus | null>(null)
+  const [osCerts, setOsCerts] = useState<OSCertificateItem[]>([])
+  const [osStoreSupported, setOsStoreSupported] = useState(false)
+  const [selectedOsFingerprint, setSelectedOsFingerprint] = useState('')
+  const [certBusy, setCertBusy] = useState(false)
+  const [certFeedback, setCertFeedback] = useState<{
     type: 'success' | 'error'
     text: string
   } | null>(null)
@@ -140,9 +165,25 @@ export function Settings() {
       .catch(() => {
         // Keep the empty profile form available if no profile is configured yet.
       })
+
+    fetchSigningCertificateStatus()
+      .then(status => setCertStatus(status))
+      .catch(() => {
+        // Backend may still be starting.
+      })
+
+    fetchOSCertificates()
+      .then(res => {
+        setOsStoreSupported(res.supported)
+        setOsCerts(res.certificates)
+        if (res.certificates[0]) setSelectedOsFingerprint(res.certificates[0].fingerprint)
+      })
+      .catch(() => {
+        // Backend may still be starting.
+      })
   }, [refreshLLMModels])
 
-  function openProviders(provider: LLMProviderName = 'ollama', trigger?: HTMLElement) {
+  function openProviders(provider: LLMProviderName = 'llama_cpp', trigger?: HTMLElement) {
     modalOpenerRef.current = trigger || manageProvidersRef.current
     setInitialProvider(provider)
     setProvidersOpen(true)
@@ -156,6 +197,11 @@ export function Settings() {
   function closeLegal() {
     setLegalOpen(false)
     requestAnimationFrame(() => legalButtonRef.current?.focus())
+  }
+
+  function closeAnalyzer() {
+    setAnalyzerOpen(false)
+    requestAnimationFrame(() => analyzerButtonRef.current?.focus())
   }
 
   const handleAddCustomField = () => {
@@ -215,14 +261,69 @@ export function Settings() {
     }
   }
 
+  const handleRefreshOsCerts = async () => {
+    setCertBusy(true)
+    setCertFeedback(null)
+    try {
+      const res = await fetchOSCertificates()
+      setOsStoreSupported(res.supported)
+      setOsCerts(res.certificates)
+      if (res.certificates.length > 0 && !res.certificates.some(c => c.fingerprint === selectedOsFingerprint)) {
+        setSelectedOsFingerprint(res.certificates[0].fingerprint)
+      }
+    } catch (err) {
+      setCertFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to list system certificates.',
+      })
+    } finally {
+      setCertBusy(false)
+    }
+  }
+
+  const handleSelectOsCert = async () => {
+    if (!selectedOsFingerprint) return
+    setCertBusy(true)
+    setCertFeedback(null)
+    try {
+      const next = await selectOSCertificate(selectedOsFingerprint)
+      setCertStatus(next)
+      setCertFeedback({
+        type: 'success',
+        text: `Using system certificate (${next.subject_cn || 'OS store'}) — no password needed.`,
+      })
+    } catch (err) {
+      setCertFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to select system certificate.',
+      })
+    } finally {
+      setCertBusy(false)
+    }
+  }
+
+  const handleDeleteCertificate = async () => {
+    setCertBusy(true)
+    setCertFeedback(null)
+    try {
+      await deleteSigningCertificate()
+      setCertStatus({ configured: false })
+      setCertFeedback({ type: 'success', text: 'Signing certificate removed.' })
+    } catch (err) {
+      setCertFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to remove certificate.',
+      })
+    } finally {
+      setCertBusy(false)
+    }
+  }
+
   return (
     <div className="flex-1 overflow-auto bg-zinc-50 p-8">
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="mb-6">
           <h1 className="text-xl font-bold text-zinc-900 tracking-tight">{t.settings.title}</h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            {t.settings.subtitle}
-          </p>
         </div>
 
         <div>
@@ -241,8 +342,8 @@ export function Settings() {
                 ref={manageProvidersRef}
                 type="button"
                 variant="outline"
-                className=""
-                onClick={event => openProviders('ollama', event.currentTarget)}
+                className="mt-3"
+                onClick={event => openProviders('llama_cpp', event.currentTarget)}
               >
                 {t.settings.configureProviders}
               </Button>
@@ -411,6 +512,113 @@ export function Settings() {
         </div>
 
         <div>
+          <SectionHeader icon={ShieldCheck} title="Digital Signature" />
+          <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-4">
+            <p className="text-xs text-zinc-500 leading-relaxed">
+              Automatically sign generated PDFs cryptographically using your{' '}
+              <strong className="font-medium text-zinc-700">system certificate store</strong> (macOS Keychain / Windows CertStore, without storing any password in FireForm).
+            </p>
+
+            {certFeedback && (
+              <div
+                className={cn(
+                  'p-3 rounded-lg text-xs font-medium border flex items-center gap-2',
+                  certFeedback.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                )}
+              >
+                {certFeedback.type === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                <span>{certFeedback.text}</span>
+              </div>
+            )}
+
+            {certStatus?.configured ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-emerald-900">
+                    Active certificate: {certStatus.subject_cn || certStatus.filename}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={certBusy}
+                    onClick={() => void handleDeleteCertificate()}
+                    className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-700 font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Remove
+                  </button>
+                </div>
+                <p className="text-emerald-800/80">
+                  Issuer: {certStatus.issuer_cn || 'Unknown'} · Valid until:{' '}
+                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString() : '—'}
+                </p>
+                {certStatus.filename && (
+                  <p className="font-mono text-[11px] text-emerald-700/80">{certStatus.filename}</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-400 italic">
+                No signing certificate configured. Generated PDFs will not be cryptographically signed.
+              </p>
+            )}
+
+            {osStoreSupported && (
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-800">
+                    System Certificate Store (no password stored)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={certBusy}
+                    onClick={() => void handleRefreshOsCerts()}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={cn('w-3 h-3', certBusy && 'animate-spin')} />
+                    Refresh
+                  </button>
+                </div>
+                {osCerts.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={selectedOsFingerprint}
+                      onChange={e => setSelectedOsFingerprint(e.target.value)}
+                      className="flex-1 min-w-[220px] bg-white border border-zinc-200 rounded-lg px-3 py-1.5 text-xs text-zinc-800 focus:outline-none focus:border-zinc-400"
+                    >
+                      {osCerts.map(c => (
+                        <option key={c.fingerprint} value={c.fingerprint}>
+                          {c.subject_cn || c.fingerprint.slice(0, 12)} ({c.issuer_cn || 'Unknown issuer'})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={certBusy || !selectedOsFingerprint}
+                      onClick={() => void handleSelectOsCert()}
+                    >
+                      {certBusy && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />}
+                      Use system certificate
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-zinc-500">
+                    No signing certificates found in your system store. Import your certificate into Keychain Access (macOS) or Windows Certificate Manager, then click Refresh.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!osStoreSupported && (
+              <p className="text-[11px] text-zinc-500">
+                System certificate store signing is currently supported on macOS and Windows.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div>
           <SectionHeader icon={Globe} title={t.settings.languageRegion} />
           <div className="bg-white border border-zinc-200 rounded-xl px-5">
             <SettingRow
@@ -418,30 +626,21 @@ export function Settings() {
               description={t.settings.uiLanguageDesc}
             >
               <div className="flex items-center gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setLanguage('en')}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
-                    language === 'en'
-                      ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                  )}
-                >
-                  {t.settings.languageEnglish}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('es')}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
-                    language === 'es'
-                      ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                  )}
-                >
-                  {t.settings.languageSpanish}
-                </button>
+                {SUPPORTED_LANGUAGES.map(code => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLanguage(code)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
+                      language === code
+                        ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    )}
+                  >
+                    {languageLabels[code]}
+                  </button>
+                ))}
               </div>
             </SettingRow>
           </div>
@@ -465,6 +664,27 @@ export function Settings() {
               >
                 {animationsEnabled ? t.settings.on : t.settings.off}
               </button>
+            </SettingRow>
+          </div>
+        </div>
+
+        <div>
+          <SectionHeader icon={Activity} title={t.settings.advancedSection} />
+          <div className="bg-white border border-zinc-200 rounded-xl px-5">
+            <SettingRow
+              label={t.settings.serviceStatusAnalyzer}
+              description={t.settings.serviceStatusAnalyzerDesc}
+            >
+              <div className="flex justify-end">
+                <Button
+                  ref={analyzerButtonRef}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAnalyzerOpen(true)}
+                >
+                  {t.settings.openAnalyzer}
+                </Button>
+              </div>
             </SettingRow>
           </div>
         </div>
@@ -495,6 +715,9 @@ export function Settings() {
       )}
       {legalOpen && (
         <LegalModal onClose={closeLegal} />
+      )}
+      {analyzerOpen && (
+        <ServiceStatusModal onClose={closeAnalyzer} />
       )}
     </div>
   )

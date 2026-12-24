@@ -52,6 +52,104 @@ export async function waitForBackend(): Promise<void> {
 
 export type BackendStatus = 'connected' | 'degraded' | 'disconnected'
 
+export interface SystemHealthComponent {
+  status?: 'healthy' | 'degraded' | 'unhealthy' | string
+  response_time_ms?: number
+  provider?: string
+  disk_free_gb?: number
+  detail?: string
+  models_available?: Array<{ name: string }>
+}
+
+export interface SystemHealthResponse {
+  status: 'healthy' | 'degraded' | 'unhealthy' | string
+  version?: string
+  uptime_seconds?: number
+  components?: Record<string, SystemHealthComponent>
+}
+
+export interface SystemHealthProbeResult {
+  ok: boolean
+  statusCode: number | null
+  latencyMs: number
+  data: SystemHealthResponse | null
+  error?: string
+}
+
+export async function fetchSystemHealth(timeoutMs = 5000): Promise<SystemHealthProbeResult> {
+  const started = performance.now()
+  try {
+    const response = await fetch(`${API_BASE_URL}/health`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const latencyMs = Math.round(performance.now() - started)
+    const body = (await parseJsonResponse(response)) as SystemHealthResponse | null
+    return {
+      ok: response.ok,
+      statusCode: response.status,
+      latencyMs,
+      data: body && typeof body === 'object' ? body : null,
+      error: response.ok ? undefined : `HTTP ${response.status}`,
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      statusCode: null,
+      latencyMs: Math.round(performance.now() - started),
+      data: null,
+      error: err instanceof Error ? err.message : 'Connection refused or timed out',
+    }
+  }
+}
+
+export interface PortProbeResult {
+  reachable: boolean
+  latencyMs: number
+  detail: string
+}
+
+export async function probePortEndpoint(url: string, timeoutMs = 3000): Promise<PortProbeResult> {
+  const started = performance.now()
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+    const latencyMs = Math.round(performance.now() - started)
+    return {
+      reachable: response.ok || response.status < 500,
+      latencyMs,
+      detail: `HTTP ${response.status}`,
+    }
+  } catch {
+    // Retry in no-cors mode so services without CORS headers (e.g. Ollama/Whisper)
+    // still register as reachable when the TCP/HTTP port is listening.
+    const fallbackStart = performance.now()
+    try {
+      const opaque = await fetch(url, {
+        mode: 'no-cors',
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      const latencyMs = Math.round(performance.now() - fallbackStart)
+      if (opaque.type === 'opaque') {
+        return {
+          reachable: true,
+          latencyMs,
+          detail: 'Port listening (CORS restricted)',
+        }
+      }
+      return {
+        reachable: true,
+        latencyMs,
+        detail: `HTTP ${opaque.status}`,
+      }
+    } catch (err) {
+      return {
+        reachable: false,
+        latencyMs: Math.round(performance.now() - started),
+        detail: err instanceof Error ? err.message : 'Connection refused or timed out',
+      }
+    }
+  }
+}
+
 // GET /health: 200 = healthy/degraded, 503 = unhealthy (database down).
 export async function fetchBackendStatus(): Promise<{ status: BackendStatus; detail: string }> {
   try {
@@ -464,7 +562,7 @@ export async function fillTemplate(payload: {
   input_text: string
   provider?: string
   model?: string
-  profile_id?: string
+  include_profile_context?: boolean
   language?: string
 }): Promise<Record<string, unknown>> {
   const response = await fetch(`${API_BASE_URL}/forms/fill`, {
@@ -617,6 +715,63 @@ export async function saveProfile(payload: {
   const body = await parseJsonResponse(response)
   if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
   return body as UserProfile
+}
+
+export interface SigningCertificateStatus {
+  configured: boolean
+  mode?: 'os' | 'p12' | null
+  fingerprint?: string | null
+  subject_cn?: string | null
+  issuer_cn?: string | null
+  valid_until?: string | null
+  filename?: string | null
+  os_store_supported?: boolean
+}
+
+export interface OSCertificateItem {
+  fingerprint: string
+  subject_cn?: string | null
+  issuer_cn?: string | null
+  valid_until?: string | null
+  key_type?: string | null
+}
+
+export interface OSCertificateListResponse {
+  supported: boolean
+  certificates: OSCertificateItem[]
+}
+
+export async function fetchSigningCertificateStatus(): Promise<SigningCertificateStatus> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate`)
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as SigningCertificateStatus
+}
+
+export async function fetchOSCertificates(): Promise<OSCertificateListResponse> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate/os`)
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as OSCertificateListResponse
+}
+
+export async function selectOSCertificate(fingerprint: string): Promise<SigningCertificateStatus> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate/os`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fingerprint }),
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as SigningCertificateStatus
+}
+
+export async function deleteSigningCertificate(): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/profiles/signing-certificate`, {
+    method: 'DELETE',
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
 }
 
 // ── Periodic reports (contracts/path/reporting.yaml) ─────────────────────────
