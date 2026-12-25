@@ -1,0 +1,132 @@
+name: Welcome New Contributors
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened]
+  discussion:
+    types: [created]
+  discussion_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    if: github.event.sender.type != 'Bot'
+    steps:
+      - name: Welcome first-time contributor
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const eventName = context.eventName;
+            const payload = context.payload;
+            const login = payload.sender?.login;
+            if (!login) return;
+
+            const MARKER = '<!-- fireform-welcome -->';
+            const NEW_ASSOCIATIONS = new Set(['FIRST_TIME_CONTRIBUTOR', 'NONE']);
+
+            const record =
+              payload.comment ||
+              payload.issue ||
+              payload.pull_request ||
+              payload.discussion;
+            const association = record?.author_association;
+            if (!NEW_ASSOCIATIONS.has(association)) {
+              core.info(`Skipping ${login}: author_association is ${association}`);
+              return;
+            }
+
+            const message = [
+              MARKER,
+              `Welcome to the FireForm community, @${login}! 👋`,
+              '',
+              `Thanks for your first interaction in **${owner}/${repo}**.`,
+              '',
+              '- Join our **Discord** to ask questions, meet the team, and coordinate with other contributors: https://discord.gg/GjTvNXTrzP',
+              `- Check out our [Contributing Guide](https://github.com/${owner}/${repo}/blob/HEAD/CONTRIBUTING.md) before getting started.`,
+              '',
+              'Happy to have you here! 🚒',
+            ].join('\n');
+
+            // Discussions use GraphQL
+            if (eventName === 'discussion' || eventName === 'discussion_comment') {
+              const discussion = payload.discussion;
+              if (!discussion?.node_id) return;
+
+              const query = `
+                query($owner: String!, $repo: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repo) {
+                    discussion(number: $number) {
+                      comments(first: 100) {
+                        nodes { body }
+                      }
+                    }
+                  }
+                }
+              `;
+              const existing = await github.graphql(query, {
+                owner,
+                repo,
+                number: discussion.number,
+              });
+              const comments = existing?.repository?.discussion?.comments?.nodes || [];
+              if (comments.some(c => c.body?.includes(MARKER) && c.body?.includes(`@${login}`))) {
+                core.info(`Already welcomed @${login} in discussion #${discussion.number}`);
+                return;
+              }
+
+              const mutation = `
+                mutation($discussionId: ID!, $body: String!) {
+                  addDiscussionComment(input: { discussionId: $discussionId, body: $body }) {
+                    comment { id }
+                  }
+                }
+              `;
+              await github.graphql(mutation, {
+                discussionId: discussion.node_id,
+                body: message,
+              });
+              return;
+            }
+
+            // Issues, PRs, and issue/PR comments
+            const issueNumber = (payload.issue || payload.pull_request)?.number;
+            if (!issueNumber) return;
+
+            // Avoid welcoming the same user multiple times across the repo
+            const search = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${owner}/${repo} involves:${login}`,
+              per_page: 2,
+            });
+            if (search.data.total_count > 1) {
+              core.info(`Skipping @${login}: already has ${search.data.total_count} interactions in ${owner}/${repo}`);
+              return;
+            }
+
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: issueNumber,
+              per_page: 100,
+            });
+            if (existingComments.some(c => c.body?.includes(MARKER) && c.body?.includes(`@${login}`))) {
+              core.info(`Already welcomed @${login} on #${issueNumber}`);
+              return;
+            }
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              body: message,
+            });

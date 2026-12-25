@@ -10,8 +10,11 @@ import { ZipcodeModal } from '../zipcode-resolver/ZipcodeResolver'
 import { useDeleteTemplate } from '../../lib/useDeleteTemplate'
 import { ConfirmDialog, TrashIcon } from '../../components/ConfirmDialog'
 import { ModelSelector } from '../../components/ModelSelector'
+import { InfoTooltip } from '../../components/InfoTooltip'
+import { useTranslation } from '../../lib/i18n'
 
 export function FillForm() {
+  const { t } = useTranslation()
   const { templates, selectedFillIds, toggleFillSelection, setActiveTab, setPreviewPath, selectedLLM, language } =
     useStore(s => ({
       templates: s.templates,
@@ -33,6 +36,7 @@ export function FillForm() {
   const [isLocationOpen, setIsLocationOpen] = useState(false)
   const [initialWeatherLat, setInitialWeatherLat] = useState<number | undefined>(undefined)
   const [initialWeatherLon, setInitialWeatherLon] = useState<number | undefined>(undefined)
+  const [includeProfileContext, setIncludeProfileContext] = useState(false)
 
   function handleFetchWeatherFromLocation(lat: number, lon: number) {
     setInitialWeatherLat(lat)
@@ -105,7 +109,6 @@ export function FillForm() {
 
     let finalInputText = inputText.trim()
     if (weatherData) finalInputText += `\n\n${weatherData}`
-
     for (const id of selectedFillIds) {
       try {
         const result = await fillTemplate({
@@ -113,6 +116,7 @@ export function FillForm() {
           input_text: finalInputText,
           provider: selectedLLM.provider,
           model: selectedLLM.model,
+          include_profile_context: includeProfileContext,
           language,
         })
         results.push(result)
@@ -266,6 +270,21 @@ export function FillForm() {
         )}
 
         <ModelSelector />
+
+        <div className="flex items-center gap-1.5">
+          <label className="profile-context-toggle">
+            <input
+              type="checkbox"
+              checked={includeProfileContext}
+              onChange={e => setIncludeProfileContext(e.target.checked)}
+            />
+            <span>{t.studio.includeProfileContext}</span>
+          </label>
+          <InfoTooltip
+            text={t.studio.includeProfileContextHelp}
+            label={t.studio.includeProfileContext}
+          />
+        </div>
 
         <p><b>External APIs</b></p>
 

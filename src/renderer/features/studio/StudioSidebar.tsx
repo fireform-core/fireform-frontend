@@ -20,6 +20,7 @@ import { cn } from '../../lib/utils'
 import type { FieldRow } from '../../types'
 import { FIELD_TYPES, TYPE_VALUE_TO_LABEL } from '../../lib/constants'
 import { useTranslation } from '../../lib/i18n'
+import { InfoTooltip } from '../../components/InfoTooltip'
 
 interface StudioSidebarProps {
   mode: 'builder' | 'filler'
@@ -50,6 +51,8 @@ interface StudioSidebarProps {
   onToggleRecording: () => void
 
   onFillForm: () => void
+  includeProfileContext: boolean
+  onIncludeProfileContextChange: (enabled: boolean) => void
   isFilling: boolean
   onOpenWeather: () => void
   onOpenZipcode: () => void
@@ -82,6 +85,8 @@ export function StudioSidebar({
   isTranscribing,
   onToggleRecording,
   onFillForm,
+  includeProfileContext,
+  onIncludeProfileContextChange,
   isFilling,
   onOpenWeather,
   onOpenZipcode,
@@ -524,14 +529,30 @@ export function StudioSidebar({
               : isRegistering ? t.studio.registeringTemplate : t.studio.registerTemplate}
           </Button>
         ) : (
-          <Button
-            onClick={onFillForm}
-            disabled={isFilling || (!narrativeText.trim() && !selectedFieldId)}
-            className="w-full bg-zinc-950 hover:bg-zinc-800 text-white font-semibold h-10 text-sm shadow-sm rounded-md"
-          >
-            <Sparkles className="w-4 h-4 mr-2 text-amber-300" />
-            {isFilling ? t.studio.fillingDocument : t.studio.autoFillBtn}
-          </Button>
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeProfileContext}
+                  onChange={e => onIncludeProfileContextChange(e.target.checked)}
+                />
+                <span>{t.studio.includeProfileContext}</span>
+              </label>
+              <InfoTooltip
+                text={t.studio.includeProfileContextHelp}
+                label={t.studio.includeProfileContext}
+              />
+            </div>
+            <Button
+              onClick={onFillForm}
+              disabled={isFilling || (!narrativeText.trim() && !selectedFieldId)}
+              className="w-full bg-zinc-950 hover:bg-zinc-800 text-white font-semibold h-10 text-sm shadow-sm rounded-md"
+            >
+              <Sparkles className="w-4 h-4 mr-2 text-amber-300" />
+              {isFilling ? t.studio.fillingDocument : t.studio.autoFillBtn}
+            </Button>
+          </div>
         )}
       </div>
     </aside>

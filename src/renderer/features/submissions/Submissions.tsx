@@ -230,11 +230,10 @@ export function Submissions() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
-                  {filteredSubmissions.map((sub, index) => {
-                    const displayId = submissions.length - index
+                  {filteredSubmissions.map(sub => {
                     return (
                       <tr key={sub.id} className="hover:bg-zinc-50/80 transition-colors">
-                        <td className="px-4 py-3 font-mono text-zinc-400">#{displayId}</td>
+                        <td className="px-4 py-3 font-mono text-zinc-400">#{sub.id}</td>
                         <td className="px-4 py-3 text-zinc-600 font-mono text-[11px]">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3 h-3 text-zinc-400" />

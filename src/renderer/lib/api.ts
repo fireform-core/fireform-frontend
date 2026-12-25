@@ -562,6 +562,7 @@ export async function fillTemplate(payload: {
   input_text: string
   provider?: string
   model?: string
+  include_profile_context?: boolean
   language?: string
 }): Promise<Record<string, unknown>> {
   const response = await fetch(`${API_BASE_URL}/forms/fill`, {

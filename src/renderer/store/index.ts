@@ -54,6 +54,7 @@ export interface ActiveReport {
 export interface StudioDraft {
   mode: 'builder' | 'filler'
   templateName: string
+  templateNameEdited: boolean
   templateDescription: string
   fieldRows: FieldRow[]
   selectedFile: File | null
@@ -71,6 +72,7 @@ function createEmptyStudioDraft(mode: StudioDraft['mode'] = 'filler'): StudioDra
   return {
     mode,
     templateName: '',
+    templateNameEdited: false,
     templateDescription: '',
     fieldRows: [createEmptyFieldRow()],
     selectedFile: null,

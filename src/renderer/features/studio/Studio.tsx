@@ -51,7 +51,13 @@ export function Studio() {
   const setStudioFieldRows = useStore(s => s.setStudioFieldRows)
   const { mode, templateName, templateDescription, selectedFile, uploadedPdfPath } = draft
   const setMode = (next: typeof mode) => setDraft({ mode: next })
-  const setTemplateName = (name: string) => setDraft({ templateName: name })
+
+  // User-entered names are tracked separately from names derived from the PDF filename.
+  const setTemplateName = (name: string) =>
+    setDraft({ templateName: name, templateNameEdited: true })
+  const setTemplateNameAutomatically = (name: string) =>
+    setDraft({ templateName: name, templateNameEdited: false })
+
   const setTemplateDescription = (description: string) =>
     setDraft({ templateDescription: description, descriptionEdited: true })
   const setSelectedFile = (file: File | null) => setDraft({ selectedFile: file })
@@ -61,6 +67,7 @@ export function Studio() {
   const selectedLLM = useStore(s => s.selectedLLM)
   const language = useStore(s => s.language)
   const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const [includeProfileContext, setIncludeProfileContext] = useState(false)
 
   // Modals & Loaders
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
@@ -155,6 +162,7 @@ export function Studio() {
   useEffect(() => {
     const { seededTemplateId } = useStore.getState().studioDraft
     if (activeTemplate && activeTemplate.id !== seededTemplateId) {
+      setTemplateNameAutomatically(activeTemplate.name)
       setTemplateName(activeTemplate.name)
       setTemplateDescription(activeTemplate.description || '')
 
@@ -181,7 +189,7 @@ export function Studio() {
       setDraft({ fieldsEdited: false, pdfChanged: false, descriptionEdited: false, seededTemplateId: activeTemplate.id })
     } else if (!activeTemplate && seededTemplateId !== null) {
       // Switched to "New Template": clear the previous template's data
-      setTemplateName('')
+      setTemplateNameAutomatically('')
       setTemplateDescription('')
       setUploadedPdfPath(null)
       setFilledOutputPath(null)
@@ -203,9 +211,14 @@ export function Studio() {
       return
     }
     setSelectedFile(file)
-    if (!templateName) {
-      setTemplateName(file.name.replace(/\.[^/.]+$/, ''))
+
+    // Use the PDF filename for a new template, or when an existing template has no name.
+    // Never replace a name that the user has manually entered.
+    if (!draft.templateNameEdited) {
+      const filenameWithoutExtension = file.name.replace(/\.[^/.]+$/, '')
+      setTemplateNameAutomatically(filenameWithoutExtension)
     }
+
     try {
       setStatusMessage({ text: 'Uploading template PDF...', type: 'info' })
       const res: any = await uploadTemplatePdf(file, DEFAULT_TEMPLATE_DIRECTORY)
@@ -411,6 +424,7 @@ export function Studio() {
         input_text: narrativeText.trim(),
         provider: selectedLLM.provider,
         model: selectedLLM.model,
+        include_profile_context: includeProfileContext,
         language,
       })
 
@@ -437,13 +451,12 @@ export function Studio() {
       {statusMessage && (
         <div
           key={`${statusMessage.type}-${statusMessage.text}`}
-          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${
-            statusMessage.type === 'error'
-              ? 'bg-red-600 text-white'
-              : statusMessage.type === 'success'
+          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${statusMessage.type === 'error'
+            ? 'bg-red-600 text-white'
+            : statusMessage.type === 'success'
               ? 'bg-emerald-600 text-white'
               : 'bg-zinc-900 text-white'
-          }`}
+            }`}
           aria-live="polite"
         >
           <span>{statusMessage.text}</span>
@@ -501,6 +514,8 @@ export function Studio() {
             else startRecording()
           }}
           onFillForm={handleFillForm}
+          includeProfileContext={includeProfileContext}
+          onIncludeProfileContextChange={setIncludeProfileContext}
           isFilling={isFilling}
           onOpenWeather={() => setIsWeatherOpen(true)}
           onOpenZipcode={() => setIsZipcodeOpen(true)}
