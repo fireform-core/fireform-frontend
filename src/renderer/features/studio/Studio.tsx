@@ -67,6 +67,7 @@ export function Studio() {
   const selectedLLM = useStore(s => s.selectedLLM)
   const language = useStore(s => s.language)
   const [weatherCoords, setWeatherCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const [includeProfileContext, setIncludeProfileContext] = useState(false)
 
   // Modals & Loaders
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
@@ -415,6 +416,7 @@ export function Studio() {
         input_text: narrativeText.trim(),
         provider: selectedLLM.provider,
         model: selectedLLM.model,
+        include_profile_context: includeProfileContext,
         language,
       })
 
@@ -504,6 +506,8 @@ export function Studio() {
             else startRecording()
           }}
           onFillForm={handleFillForm}
+          includeProfileContext={includeProfileContext}
+          onIncludeProfileContextChange={setIncludeProfileContext}
           isFilling={isFilling}
           onOpenWeather={() => setIsWeatherOpen(true)}
           onOpenZipcode={() => setIsZipcodeOpen(true)}

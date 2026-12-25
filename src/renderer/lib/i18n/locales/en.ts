@@ -87,6 +87,8 @@ export const en = {
     address: 'Address',
     autoFillBtn: 'Auto-Fill & Generate PDF',
     fillingDocument: 'Filling Document...',
+    includeProfileContext: 'Include my profile context when filling',
+    includeProfileContextHelp: 'Sends your saved User Profile (name, profession, role, and custom attributes from Settings) to the AI so it can automatically fill fields about you.',
     saveChanges: 'Save Changes',
     savingChanges: 'Saving Changes...',
     registerTemplate: 'Register Template',
