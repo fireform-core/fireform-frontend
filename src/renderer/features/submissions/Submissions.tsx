@@ -109,6 +109,11 @@ export function Submissions() {
     }
   }
 
+  // The API sends plain dates like 2026-12-25. Without the UTC option they would
+  // show as the day before in America.
+  const formatDay = (day: string) =>
+    new Date(day).toLocaleDateString(localeFor(language), { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
   const filteredSubmissions = useMemo(() => {
     if (!searchQuery.trim()) return submissions
     const q = searchQuery.toLowerCase()
@@ -145,6 +150,9 @@ export function Submissions() {
   const totalSubmissions = submissions.length
   const topTemplate = analytics?.by_template?.[0]?.template_name || 'None'
   const topTemplateCount = analytics?.by_template?.[0]?.count || 0
+  const busiestDay = analytics?.busiest_day
+  const submissionWord = (count: number) =>
+    count === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural
 
   return (
     <div className="space-y-6">
@@ -304,7 +312,7 @@ export function Submissions() {
               </CardHeader>
               <CardContent>
                 <Badge variant="outline" className="text-[10px] font-mono">
-                  {topTemplateCount} {topTemplateCount === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural}
+                  {topTemplateCount} {submissionWord(topTemplateCount)}
                 </Badge>
               </CardContent>
             </Card>
@@ -323,6 +331,36 @@ export function Submissions() {
                 <span className="text-[11px] text-zinc-500">{t.submissions.sqlModelReady}</span>
               </CardContent>
             </Card>
+
+            {[
+              {
+                label: t.submissions.averagePerActiveDay,
+                value: analytics.average_per_active_day?.toLocaleString(localeFor(language)),
+                note: submissionWord(analytics.average_per_active_day),
+              },
+              {
+                label: t.submissions.busiestDay,
+                value: busiestDay ? formatDay(busiestDay.date) : '-',
+                note: busiestDay && `${busiestDay.count} ${submissionWord(busiestDay.count)}`,
+              },
+              {
+                label: t.submissions.activeDays,
+                value: analytics.active_days,
+                note: t.submissions.activeDaysDesc,
+              },
+            ].map(({ label, value, note }) => (
+              <Card key={label}>
+                <CardHeader className="pb-1">
+                  <CardDescription className="uppercase font-mono text-[10px]">{label}</CardDescription>
+                  <CardTitle className="text-2xl font-black tracking-tight text-zinc-900 mt-1">
+                    {value}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <span className="text-[11px] text-zinc-500">{note}</span>
+                </CardContent>
+              </Card>
+            ))}
           </div>
 
           {/* Charts Row */}
@@ -377,24 +415,22 @@ export function Submissions() {
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    {analytics.by_template.map(tItem => {
-                      const maxVal = Math.max(...analytics.by_template.map(item => item.count)) || 1
-                      const pct = Math.round((tItem.count / maxVal) * 100)
-                      return (
-                        <div key={tItem.template_name} className="space-y-1">
-                          <div className="flex justify-between text-xs font-medium">
-                            <span className="truncate max-w-[220px] text-zinc-800">{tItem.template_name}</span>
-                            <span className="font-mono text-zinc-500 font-semibold">{tItem.count}</span>
-                          </div>
-                          <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
-                            <div
-                              style={{ width: `${pct}%` }}
-                              className="h-full bg-zinc-900 rounded-full transition-all duration-500"
-                            />
-                          </div>
+                    {analytics.by_template.map(tItem => (
+                      <div key={tItem.template_name} className="space-y-1">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="truncate max-w-[220px] text-zinc-800">{tItem.template_name}</span>
+                          <span className="font-mono text-zinc-500 font-semibold">
+                            {tItem.count} ({tItem.percentage?.toLocaleString(localeFor(language))}%)
+                          </span>
                         </div>
-                      )
-                    })}
+                        <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
+                          <div
+                            style={{ width: `${tItem.percentage}%` }}
+                            className="h-full bg-zinc-900 rounded-full transition-all duration-500"
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </CardContent>
@@ -422,7 +458,9 @@ export function Submissions() {
                   {analytics.common_terms.map(term => (
                     <div
                       key={term.word}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 border border-zinc-200 text-xs font-medium text-zinc-800 hover:bg-zinc-200 transition-colors"
+                      // Frequent words are bigger, from 12px up to almost 20px
+                      style={{ fontSize: 12 + (8 * (term.count - 1)) / analytics.common_terms[0].count }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 border border-zinc-200 font-medium text-zinc-800 hover:bg-zinc-200 transition-colors"
                     >
                       <span className="capitalize">{term.word}</span>
                       <span className="font-mono text-[10px] text-zinc-500 font-bold bg-white px-1 rounded shadow-xs">
@@ -550,8 +588,8 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
       {/* Line */}
       {linePath && <path d={linePath} fill="none" stroke="#18181b" strokeWidth="2.5" strokeLinecap="round" />}
 
-      {/* Points */}
-      {points.map((p, idx) => (
+      {/* Points, only on days with submissions */}
+      {points.filter(p => p.count > 0).map((p, idx) => (
         <circle
           key={idx}
           cx={p.x}
