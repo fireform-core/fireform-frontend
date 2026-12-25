@@ -6,7 +6,7 @@
 > *Presents FireForm's offline-first LLM extraction architecture evaluating 5 pipeline designs across Incident Command System (ICS) forms, achieving 99.5% factual data fidelity and 15.4s per-form latency on local hardware with zero cloud dependencies or PII exposure.*
 
 [![Research Paper](https://img.shields.io/badge/Research_Paper-Read_PDF-red.svg)](docs/papers/Benchmarking_Local_LLM_Extraction_Pipelines_for_Automated_Emergency_Form_Filling.pdf)
-[![Digital Public Goods](https://img.shields.io/badge/Digital_Public_Good-United_Nations-blue.svg)](https://fireform-core.github.io/FireForm/dpg.html)
+[![Digital Public Goods](https://img.shields.io/badge/Digital_Public_Good-United_Nations-blue.svg)](https://thefireform.org/dpg.html)
 
 A desktop Electron + React application for building and filling structured forms, with PDF preview and template management.
 
