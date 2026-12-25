@@ -20,6 +20,7 @@ import { cn } from '../../lib/utils'
 import type { FieldRow } from '../../types'
 import { FIELD_TYPES, TYPE_VALUE_TO_LABEL } from '../../lib/constants'
 import { useTranslation } from '../../lib/i18n'
+import { InfoTooltip } from '../../components/InfoTooltip'
 
 interface StudioSidebarProps {
   mode: 'builder' | 'filler'
@@ -529,14 +530,20 @@ export function StudioSidebar({
           </Button>
         ) : (
           <div className="space-y-2">
-            <label className="flex items-center gap-2 text-xs text-zinc-700">
-              <input
-                type="checkbox"
-                checked={includeProfileContext}
-                onChange={e => onIncludeProfileContextChange(e.target.checked)}
+            <div className="flex items-center gap-1.5">
+              <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeProfileContext}
+                  onChange={e => onIncludeProfileContextChange(e.target.checked)}
+                />
+                <span>{t.studio.includeProfileContext}</span>
+              </label>
+              <InfoTooltip
+                text={t.studio.includeProfileContextHelp}
+                label={t.studio.includeProfileContext}
               />
-              <span>{t.studio.includeProfileContext}</span>
-            </label>
+            </div>
             <Button
               onClick={onFillForm}
               disabled={isFilling || (!narrativeText.trim() && !selectedFieldId)}

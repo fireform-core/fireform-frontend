@@ -90,6 +90,7 @@ export const ca: Translations = {
     autoFillBtn: "Emplena automàticament i genera el PDF",
     fillingDocument: "S'està emplenant el document...",
     includeProfileContext: "Inclou el context del meu perfil en emplenar",
+    includeProfileContextHelp: "Envia les dades del teu Perfil d'Usuari (nom, professió, rol i atributs personalitzats de Configuració) a la IA perquè empleni automàticament els camps sobre tu.",
     saveChanges: "Desa els canvis",
     savingChanges: "S'estan desant els canvis...",
     registerTemplate: "Registra la plantilla",

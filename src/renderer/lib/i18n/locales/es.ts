@@ -90,6 +90,7 @@ export const es: Translations = {
     autoFillBtn: 'Llenar Automáticamente y Generar PDF',
     fillingDocument: 'Llenando Documento...',
     includeProfileContext: 'Incluir el contexto de mi perfil al completar',
+    includeProfileContextHelp: 'Envía los datos de tu Perfil de Usuario (nombre, profesión, rol y atributos personalizados de Configuración) a la IA para rellenar automáticamente los campos sobre ti.',
     saveChanges: 'Guardar Cambios',
     savingChanges: 'Guardando Cambios...',
     registerTemplate: 'Registrar Plantilla',

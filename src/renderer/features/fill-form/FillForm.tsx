@@ -10,8 +10,11 @@ import { ZipcodeModal } from '../zipcode-resolver/ZipcodeResolver'
 import { useDeleteTemplate } from '../../lib/useDeleteTemplate'
 import { ConfirmDialog, TrashIcon } from '../../components/ConfirmDialog'
 import { ModelSelector } from '../../components/ModelSelector'
+import { InfoTooltip } from '../../components/InfoTooltip'
+import { useTranslation } from '../../lib/i18n'
 
 export function FillForm() {
+  const { t } = useTranslation()
   const { templates, selectedFillIds, toggleFillSelection, setActiveTab, setPreviewPath, selectedLLM, language } =
     useStore(s => ({
       templates: s.templates,
@@ -268,14 +271,20 @@ export function FillForm() {
 
         <ModelSelector />
 
-        <label className="profile-context-toggle">
-          <input
-            type="checkbox"
-            checked={includeProfileContext}
-            onChange={e => setIncludeProfileContext(e.target.checked)}
+        <div className="flex items-center gap-1.5">
+          <label className="profile-context-toggle">
+            <input
+              type="checkbox"
+              checked={includeProfileContext}
+              onChange={e => setIncludeProfileContext(e.target.checked)}
+            />
+            <span>{t.studio.includeProfileContext}</span>
+          </label>
+          <InfoTooltip
+            text={t.studio.includeProfileContextHelp}
+            label={t.studio.includeProfileContext}
           />
-          <span>Include my profile context when filling</span>
-        </label>
+        </div>
 
         <p><b>External APIs</b></p>
 
