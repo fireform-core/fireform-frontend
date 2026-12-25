@@ -648,7 +648,10 @@ export interface FormSubmissionData {
 }
 export interface AnalyticsData {
   total_submissions: number
-  by_template: { template_name: string; count: number }[]
+  active_days: number
+  average_per_active_day: number
+  busiest_day: { date: string; count: number } | null
+  by_template: { template_name: string; count: number; percentage: number }[]
   by_date: { date: string; count: number }[]
   common_terms: { word: string; count: number }[]
 }
