@@ -24,6 +24,8 @@ import {
   type SystemHealthProbeResult,
 } from '../../lib/api'
 import { API_BASE_URL } from '../../lib/constants'
+import { localeFor, useTranslation } from '../../lib/i18n'
+import { requiresExplicitModelCompatibility } from '../../lib/languageSupport'
 import { cn } from '../../lib/utils'
 
 type DiagnosticState = 'connected' | 'degraded' | 'unreachable' | 'disabled' | 'checking'
@@ -125,6 +127,8 @@ function normalizeCustomTarget(input: string): { url: string; port: string } | n
 }
 
 export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
+  const { language } = useTranslation()
+  const locale = localeFor(language)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [running, setRunning] = useState(true)
   const [rows, setRows] = useState<ServiceRow[]>([])
@@ -155,9 +159,20 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
 
     const [health, modelsRes, configsRes] = await Promise.all([
       fetchSystemHealth(5000),
-      fetchLLMModels(true).catch((): LLMModelsResponse | null => null),
+      fetchLLMModels(true, language).catch((): LLMModelsResponse | null => null),
       fetchLLMProviderConfigs().catch((): LLMProviderConfig[] | null => null),
     ])
+
+    const formatAvailableModels = (provider: LLMModelsResponse['providers'][number]): string => {
+      const count = provider.models?.length ?? 0
+      const base = `${count} model${count === 1 ? '' : 's'} available`
+      const hasCompatibilityMetadata = (provider.models || []).some(
+        m => typeof m.language_compatible === 'boolean'
+      )
+      if (!requiresExplicitModelCompatibility(language) && !hasCompatibilityMetadata) return base
+      const compatible = (provider.models || []).filter(m => m.language_compatible === true).length
+      return `${base} · ${compatible} compatible`
+    }
 
     const configMap = new Map<string, LLMProviderConfig>()
     for (const cfg of configsRes ?? []) {
@@ -233,7 +248,6 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
     // 3. Ollama
     const ollamaProvider = providerMap.get('ollama')
     const ollamaPort = extractPort(ollamaUrl, '11434')
-    const ollamaModelCount = ollamaProvider?.models?.length ?? 0
     const ollamaState: DiagnosticState = ollamaProvider
       ? ollamaProvider.available
         ? 'connected'
@@ -254,7 +268,7 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
       latencyMs: ollamaProbe.latencyMs,
       portReachable: ollamaProbe.reachable,
       detail: ollamaProvider?.available
-        ? `${ollamaModelCount} model${ollamaModelCount === 1 ? '' : 's'} available`
+        ? formatAvailableModels(ollamaProvider)
         : ollamaProvider?.detail ||
           (ollamaProbe.reachable
             ? `Port ${ollamaPort} is listening (${ollamaProbe.detail})`
@@ -264,7 +278,6 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
     // 4. llama.cpp
     const llamaCppProvider = providerMap.get('llama_cpp')
     const llamaCppPort = extractPort(llamaCppUrl, '8080')
-    const llamaCppModelCount = llamaCppProvider?.models?.length ?? 0
     const llamaCppState: DiagnosticState = llamaCppProvider
       ? llamaCppProvider.available
         ? 'connected'
@@ -285,7 +298,7 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
       latencyMs: llamaCppProbe.latencyMs,
       portReachable: llamaCppProbe.reachable,
       detail: llamaCppProvider?.available
-        ? `${llamaCppModelCount} model${llamaCppModelCount === 1 ? '' : 's'} available`
+        ? formatAvailableModels(llamaCppProvider)
         : llamaCppProvider?.detail ||
           (llamaCppProbe.reachable
             ? `Port ${llamaCppPort} is listening (${llamaCppProbe.detail})`
@@ -372,7 +385,7 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
     })
 
     return { health, rows: nextRows }
-  }, [])
+  }, [language])
 
   useEffect(() => {
     let cancelled = false
@@ -380,20 +393,20 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
       if (cancelled) return
       setHealthResult(result.health)
       setRows(result.rows)
-      setLastChecked(new Date().toLocaleTimeString())
+      setLastChecked(new Date().toLocaleTimeString(locale))
       setRunning(false)
     })
     return () => {
       cancelled = true
     }
-  }, [collectDiagnostics])
+  }, [collectDiagnostics, locale])
 
   const handleRefresh = async () => {
     setRunning(true)
     const result = await collectDiagnostics()
     setHealthResult(result.health)
     setRows(result.rows)
-    setLastChecked(new Date().toLocaleTimeString())
+    setLastChecked(new Date().toLocaleTimeString(locale))
     setRunning(false)
   }
 

@@ -200,3 +200,8 @@ body {
   animation: pdf-crossfade-glow 1.5s ease-out;
 }
 
+.stt-status.error {
+  color: #dc2626;
+  font-weight: 500;
+}
+
