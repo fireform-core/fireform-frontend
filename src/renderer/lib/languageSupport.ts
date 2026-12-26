@@ -8,11 +8,12 @@ export type ModelLanguageCompatibility = 'compatible' | 'incompatible' | 'unveri
 const EXPLICIT_COMPATIBILITY_LANGUAGES = new Set<SupportedLanguage>(['hi'])
 
 const LANGUAGE_NAMES: Record<SupportedLanguage, Record<SupportedLanguage, string>> = {
-  en: { en: 'English', es: 'Spanish', ca: 'Catalan', hi: 'Hindi', 'zh-Hans': 'Simplified Chinese' },
-  es: { en: 'inglés', es: 'español', ca: 'catalán', hi: 'hindi', 'zh-Hans': 'chino simplificado' },
-  ca: { en: 'anglès', es: 'castellà', ca: 'català', hi: 'hindi', 'zh-Hans': 'xinès simplificat' },
-  hi: { en: 'अंग्रेज़ी', es: 'स्पेनिश', ca: 'कैटलन', hi: 'हिन्दी', 'zh-Hans': 'सरलीकृत चीनी' },
-  'zh-Hans': { en: '英语', es: '西班牙语', ca: '加泰罗尼亚语', hi: '印地语', 'zh-Hans': '简体中文' },
+  en: { en: 'English', es: 'Spanish', ca: 'Catalan', hi: 'Hindi', 'zh-Hans': 'Simplified Chinese', fr: 'French' },
+  es: { en: 'inglés', es: 'español', ca: 'catalán', hi: 'hindi', 'zh-Hans': 'chino simplificado', fr: 'francés' },
+  ca: { en: 'anglès', es: 'castellà', ca: 'català', hi: 'hindi', 'zh-Hans': 'xinès simplificat', fr: 'francès' },
+  hi: { en: 'अंग्रेज़ी', es: 'स्पेनिश', ca: 'कैटलन', hi: 'हिन्दी', 'zh-Hans': 'सरलीकृत चीनी', fr: 'फ़्रेंच' },
+  'zh-Hans': { en: '英语', es: '西班牙语', ca: '加泰罗尼亚语', hi: '印地语', 'zh-Hans': '简体中文', fr: '法语' },
+  fr: { en: 'anglais', es: 'espagnol', ca: 'catalan', hi: 'hindi', 'zh-Hans': 'chinois simplifié', fr: 'français' },
 }
 
 export function requiresExplicitModelCompatibility(language: SupportedLanguage): boolean {
@@ -55,6 +56,7 @@ export function formatLanguageCompatibilityMessage(
       ca: `El model seleccionat no és compatible amb ${name} (${language}). Trieu un model compatible a Configuració o configureu la llista de models del servidor.`,
       hi: 'चयनित मॉडल हिन्दी (hi) के लिए समर्थित नहीं है। कृपया सेटिंग्स में हिन्दी-समर्थित मॉडल चुनें या सर्वर पर LLM_HINDI_MODELS कॉन्फ़िगर करें।',
       'zh-Hans': `所选模型不支持${name} (${language})。请在设置中选择兼容的模型，或在服务器上配置该语言的模型允许列表。`,
+      fr: `Le modèle sélectionné ne prend pas en charge le ${name} (${language}). Choisissez un modèle compatible dans les Paramètres ou configurez la liste des modèles autorisés sur le serveur.`,
     }
     return cleanDetail ? `${prefix[language]} (${cleanDetail})` : prefix[language]
   }
@@ -66,6 +68,7 @@ export function formatLanguageCompatibilityMessage(
       ca: 'L’idioma seleccionat no és compatible amb el servidor.',
       hi: 'चयनित भाषा सर्वर द्वारा समर्थित नहीं है।',
       'zh-Hans': '服务器不支持所选语言。',
+      fr: 'La langue sélectionnée n’est pas prise en charge par le serveur.',
     }
     return cleanDetail ? `${prefix[language]} (${cleanDetail})` : prefix[language]
   }
@@ -88,6 +91,7 @@ export function formatSttErrorMessage(
       ca: 'La transcripció de veu en hindi no està disponible. Assegureu-vos que Whisper funcioni amb un model multilingüe compatible amb hindi.',
       hi: 'हिन्दी वॉइस लिप्यंतरण सेवा उपलब्ध नहीं है। सुनिश्चित करें कि Whisper सेवा हिन्दी-समर्थित बहुभाषी मॉडल के साथ चल रही है।',
       'zh-Hans': '印地语语音转写不可用。请确保 Whisper 正在运行并加载了支持印地语的多语言模型。',
+      fr: 'La transcription vocale en hindi est indisponible. Vérifiez que Whisper fonctionne avec un modèle multilingue compatible avec le hindi.',
     }
     return cleanDetail ? `${prefix[lang]} (${cleanDetail})` : prefix[lang]
   }
@@ -100,6 +104,7 @@ export function formatSttErrorMessage(
       ca: `El model de veu Whisper configurat no admet la transcripció en ${name}. Configureu un model multilingüe de Whisper o la llista d’idiomes del servidor.`,
       hi: 'कॉन्फ़िगर किया गया Whisper स्पीच मॉडल हिन्दी लिप्यंतरण का समर्थन नहीं करता। कृपया बहुभाषी Whisper मॉडल (जैसे small या medium) या WHISPER_HINDI_MODELS सेट करें।',
       'zh-Hans': `当前配置的 Whisper 语音模型不支持${name}转写。请配置多语言 Whisper 模型（例如 small 或 medium）或服务器允许列表。`,
+      fr: `Le modèle vocal Whisper configuré ne prend pas en charge la transcription en ${name}. Configurez un modèle Whisper multilingue (par ex. small ou medium) ou la liste autorisée sur le serveur.`,
     }
     return cleanDetail ? `${prefix[lang]} (${cleanDetail})` : prefix[lang]
   }
@@ -115,6 +120,7 @@ export function formatSttErrorMessage(
       ca: 'El servei de transcripció de veu no està disponible. Assegureu-vos que Whisper estigui en marxa.',
       hi: 'वॉइस लिप्यंतरण सेवा उपलब्ध नहीं है। कृपया सुनिश्चित करें कि Whisper सेवा चल रही है।',
       'zh-Hans': '语音转写服务不可用。请确保 Whisper 正在运行。',
+      fr: 'Le service de transcription vocale est indisponible. Vérifiez que Whisper est en cours d’exécution.',
     }
     return cleanDetail ? `${prefix[lang]} (${cleanDetail})` : prefix[lang]
   }
@@ -125,6 +131,7 @@ export function formatSttErrorMessage(
     ca: 'La transcripció ha fallat.',
     hi: 'वॉइस लिप्यंतरण विफल रहा।',
     'zh-Hans': '转写失败。',
+    fr: 'Échec de la transcription.',
   }
   return cleanDetail || fallback[lang]
 }
@@ -141,6 +148,7 @@ export function getCompatibilityBadgeText(
       ca: `Compatible amb ${name}`,
       hi: `${name} समर्थित`,
       'zh-Hans': `支持${name}`,
+      fr: `Compatible ${name}`,
     },
     incompatible: {
       en: `Unsupported for ${name}`,
@@ -148,6 +156,7 @@ export function getCompatibilityBadgeText(
       ca: `No compatible amb ${name}`,
       hi: `${name} असमर्थित`,
       'zh-Hans': `不支持${name}`,
+      fr: `Non pris en charge (${name})`,
     },
     unverified: {
       en: `Unverified for ${name}`,
@@ -155,6 +164,7 @@ export function getCompatibilityBadgeText(
       ca: `Sense verificar per a ${name}`,
       hi: `${name} असत्यापित`,
       'zh-Hans': `${name}未验证`,
+      fr: `Non vérifié (${name})`,
     },
   }
   return labels[status][language]
@@ -168,6 +178,7 @@ export function formatUnverifiedModelNotice(language: SupportedLanguage): string
     ca: `Aquest model no s’ha verificat per a ${name}. Proveu-lo o seleccioneu un model compatible.`,
     hi: `यह मॉडल ${name} के लिए सत्यापित नहीं है। कृपया इसका परीक्षण करें या ${name}-समर्थित मॉडल चुनें।`,
     'zh-Hans': `此模型尚未针对${name}进行验证。请先测试或选择兼容的模型。`,
+    fr: `Ce modèle n’a pas encore été vérifié pour le ${name}. Testez-le ou choisissez un modèle compatible.`,
   }
   return messages[language]
 }
@@ -183,6 +194,7 @@ export function getModelTestButtonLabel(
       ca: 'Provant…',
       hi: 'परीक्षण जारी…',
       'zh-Hans': '测试中…',
+      fr: 'Test en cours…',
     }
     return busy[language]
   }
@@ -192,6 +204,7 @@ export function getModelTestButtonLabel(
     ca: 'Prova',
     hi: 'हिन्दी परीक्षण',
     'zh-Hans': '测试',
+    fr: 'Tester',
   }
   return idle[language]
 }
@@ -212,6 +225,7 @@ export function formatModelTestResultMessage(
       ca: `${result.model} ha superat la prova del model${latency}.`,
       hi: `${result.model} मॉडल परीक्षण सफल रहा${latency}।`,
       'zh-Hans': `${result.model} 已通过模型测试${latency}。`,
+      fr: `${result.model} a réussi le test du modèle${latency}.`,
     }
     return okMessages[language]
   }
@@ -229,6 +243,7 @@ export function formatModelTestResultMessage(
     ca: `${result.model} ha fallat la prova del model.`,
     hi: `${result.model} मॉडल परीक्षण विफल रहा।`,
     'zh-Hans': `${result.model} 模型测试失败。`,
+    fr: `${result.model} a échoué au test du modèle.`,
   }
   return fallbackError[language]
 }

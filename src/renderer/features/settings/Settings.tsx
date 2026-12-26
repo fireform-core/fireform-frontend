@@ -90,6 +90,7 @@ export function Settings() {
     ca: t.settings.languageCatalan,
     hi: 'हिन्दी (HI)',
     'zh-Hans': '简体中文',
+    fr: 'Français',
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
