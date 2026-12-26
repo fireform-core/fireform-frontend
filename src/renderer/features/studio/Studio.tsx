@@ -175,7 +175,8 @@ export function Studio() {
       if (typeof fieldsObj === 'object') {
         const schema = (fieldsObj as any).schema?.properties || fieldsObj
         const entries = Object.entries(schema).map(([k, v]: [string, any]) => ({
-          name: typeof v === 'object' && v.description ? v.description : k,
+          name: k,
+          description: typeof v === 'object' && v.description ? v.description : undefined,
           type: typeof v === 'object' && v.type ? v.type : typeof v === 'string' ? v : 'string',
         }))
         if (entries.length > 0) {
