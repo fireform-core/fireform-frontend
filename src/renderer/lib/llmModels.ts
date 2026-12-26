@@ -1,4 +1,6 @@
 import type { LLMModelChoice, LLMModelInfo, LLMModelsResponse, LLMProviderModels } from './api'
+import { requiresExplicitModelCompatibility } from './languageSupport'
+import type { SupportedLanguage } from './storage'
 
 export interface LLMModelOption {
   model: LLMModelInfo
@@ -46,9 +48,37 @@ export function isUsable(provider: LLMProviderModels | undefined, model: string)
   )
 }
 
-export function defaultChoice(catalog: LLMModelsResponse): LLMModelChoice | null {
+export function defaultChoice(
+  catalog: LLMModelsResponse,
+  language?: SupportedLanguage
+): LLMModelChoice | null {
   const providers = providersWithOllama(catalog)
   const preferredProvider = providers.find(provider => provider.provider === catalog.default.provider)
+
+  const hasExplicitCompatibleModels = providers.some(provider =>
+    optionsFor(provider).some(item => !item.downloadable && item.model.language_compatible === true)
+  )
+  if ((language && requiresExplicitModelCompatibility(language)) || hasExplicitCompatibleModels) {
+    if (isUsable(preferredProvider, catalog.default.model)) {
+      const preferredOption = optionsFor(preferredProvider).find(
+        item => !item.downloadable && item.model.name === catalog.default.model
+      )
+      if (preferredOption?.model.language_compatible === true) return catalog.default
+    }
+
+    for (const provider of providers) {
+      const options = optionsFor(provider)
+      const compatible =
+        options.find(
+          item =>
+            !item.downloadable &&
+            item.model.language_compatible === true &&
+            item.model.name === provider.default_model
+        ) || options.find(item => !item.downloadable && item.model.language_compatible === true)
+      if (compatible) return { provider: provider.provider, model: compatible.model.name }
+    }
+  }
+
   if (isUsable(preferredProvider, catalog.default.model)) return catalog.default
 
   for (const provider of providers) {
@@ -62,11 +92,12 @@ export function defaultChoice(catalog: LLMModelsResponse): LLMModelChoice | null
 
 export function reconcileChoice(
   catalog: LLMModelsResponse,
-  selected: LLMModelChoice | null
+  selected: LLMModelChoice | null,
+  language?: SupportedLanguage
 ): LLMModelChoice | null {
   if (selected) {
     const provider = providersWithOllama(catalog).find(item => item.provider === selected.provider)
     if (isUsable(provider, selected.model)) return selected
   }
-  return defaultChoice(catalog)
+  return defaultChoice(catalog, language)
 }

@@ -9,6 +9,7 @@ import {
   type ModelProgress,
   type ReportFormat,
 } from '../lib/api'
+import { requiresExplicitModelCompatibility } from '../lib/languageSupport'
 import { isUsable, reconcileChoice } from '../lib/llmModels'
 import { createEmptyFieldRow } from '../lib/utils'
 import {
@@ -167,6 +168,9 @@ export const useStore = create<AppStore>((set, get) => ({
   setLanguage: (language: SupportedLanguage) => {
     saveLanguage(language)
     set({ language })
+    if (get().llmCatalog || llmCatalogRefresh) {
+      void get().refreshLLMModels(true).catch(() => {})
+    }
   },
 
   setTemplates: (templates) => {
@@ -272,24 +276,44 @@ export const useStore = create<AppStore>((set, get) => ({
       return queuedLLMCatalogRefresh
     }
 
-    llmCatalogRefresh = fetchLLMModels(true)
+    const requestLanguage = get().language
+    llmCatalogRefresh = fetchLLMModels(true, requestLanguage)
       .then(async rawCatalog => {
         let catalog = rawCatalog
         if (window.fireformDesktop) {
           try {
             const desktopCatalog = await window.fireformDesktop.listLlamaModels()
             const existingLlama = catalog.providers.find(p => p.provider === 'llama_cpp')
-            const mergedModels = desktopCatalog.installed.map(m => ({
-              name: m.id,
-              size_gb: m.sizeGb,
-              quantization: m.quantization,
-              loaded: m.active,
-              installed: true,
-            }))
-            const downloadable = desktopCatalog.downloadable.map(d => ({
-              name: d.id,
-              installed: false as const,
-            }))
+            const existingByName = new Map((existingLlama?.models ?? []).map(m => [m.name, m]))
+            const mergedModels = desktopCatalog.installed.map(m => {
+              const backendModel = existingByName.get(m.id)
+              return {
+                name: m.id,
+                size_gb: m.sizeGb,
+                quantization: m.quantization,
+                loaded: m.active,
+                installed: true,
+                ...(backendModel?.language_compatible !== undefined
+                  ? { language_compatible: backendModel.language_compatible }
+                  : {}),
+                ...(backendModel?.language_note !== undefined
+                  ? { language_note: backendModel.language_note }
+                  : {}),
+              }
+            })
+            const backendDownloadableNames = new Set(
+              (existingLlama?.downloadable ?? []).map(m => m.name)
+            )
+            const downloadable = desktopCatalog.downloadable
+              .filter(
+                d =>
+                  !requiresExplicitModelCompatibility(requestLanguage) ||
+                  backendDownloadableNames.has(d.id)
+              )
+              .map(d => ({
+                name: d.id,
+                installed: false as const,
+              }))
             const desktopIds = new Set(mergedModels.map(m => m.name))
             const backendOnlyModels = (existingLlama?.models ?? [])
               .filter(m => !desktopIds.has(m.name))
@@ -321,7 +345,7 @@ export const useStore = create<AppStore>((set, get) => ({
           }
         }
         const selected = get().selectedLLM
-        const nextSelection = reconcileChoice(catalog, selected)
+        const nextSelection = reconcileChoice(catalog, selected, requestLanguage)
         const selectedProvider = selected
           ? catalog.providers.find(provider => provider.provider === selected.provider)
           : undefined
