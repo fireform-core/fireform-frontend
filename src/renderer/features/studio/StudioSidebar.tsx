@@ -392,7 +392,7 @@ export function StudioSidebar({
                           </span>
                           <div className="truncate">
                             <p className="truncate text-xs">{field.name || 'Unnamed Field'}</p>
-                            {field.description && (
+                            {field.description && field.description.trim() !== field.name?.trim() && (
                               <p
                                 className={cn(
                                   'truncate text-[10px]',

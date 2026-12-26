@@ -213,7 +213,10 @@ export function TemplatesList() {
                       </div>
                     </div>
                     <Badge variant="outline" className="text-[10px]">
-                      {count} {count === 1 ? t.templatesList.field : t.templatesList.fields}
+                      {count}{" "}
+                      {count === 1
+                        ? t.templatesList.field
+                        : t.templatesList.fields}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -223,7 +226,12 @@ export function TemplatesList() {
                     {fieldEntries.slice(0, 4).map((f, i) => (
                       <span
                         key={i}
-                        title={f.description ? `${f.name}: ${f.description}` : f.name}
+                        title={
+                          f.description &&
+                          f.description.trim() !== f.name.trim()
+                            ? `${f.name}: ${f.description}`
+                            : f.name
+                        }
                         className="text-[10px] bg-zinc-100 text-zinc-700 px-1.5 py-0.5 rounded font-medium truncate max-w-[120px]"
                       >
                         {f.name}
@@ -249,7 +257,9 @@ export function TemplatesList() {
                     <Button
                       variant="ghost"
                       size="xs"
-                      onClick={() => handleViewDescription(tpl.name, tpl.description)}
+                      onClick={() =>
+                        handleViewDescription(tpl.name, tpl.description)
+                      }
                       className="text-zinc-600 hover:text-zinc-900 text-xs"
                     >
                       <Info className="w-3 h-3 mr-1" />
@@ -278,7 +288,7 @@ export function TemplatesList() {
                   </div>
                 </CardContent>
               </Card>
-            )
+            );
           })}
         </div>
       ) : (
