@@ -55,7 +55,8 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
       setFieldRows(
         fields.map(f => ({
           id: createFieldRowId(),
-          name: f.description || f.name || '',
+          name: f.name || '',
+          description: f.description,
           type: normalizeFieldType(f.type),
         }))
       )

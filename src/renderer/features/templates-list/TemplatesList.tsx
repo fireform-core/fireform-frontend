@@ -24,23 +24,25 @@ import { Input } from '../../components/ui/input'
 import { Badge } from '../../components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/card'
 
-function getFieldEntries(fields: Record<string, any> = {}): Array<{ name: string; type: string }> {
+function getFieldEntries(fields: Record<string, any> = {}): Array<{ name: string; description?: string; type: string }> { 
   if (fields.schema && typeof fields.schema === 'object') {
     const props = (fields.schema as Record<string, any>).properties || {}
-    const entries: Array<{ name: string; type: string }> = []
+    const entries: Array<{ name: string; description?: string; type: string }> = []
     for (const [key, prop] of Object.entries(props)) {
       if (prop && typeof prop === 'object') {
         const p = prop as { type?: string; description?: string; items?: { properties?: Record<string, { description?: string; type?: string }> } }
         if (p.type === 'array' && p.items?.properties) {
           for (const [colKey, colProp] of Object.entries(p.items.properties)) {
             entries.push({
-              name: colProp.description || `${key}.${colKey}`,
+              name: `${key}.${colKey}`,
+              description: colProp.description,
               type: 'Table Column',
             })
           }
         } else {
           entries.push({
-            name: p.description || key,
+            name: key,
+            description: p.description,
             type: p.type === 'enum' ? 'Choice' : p.type || 'Text',
           })
         }
@@ -221,6 +223,7 @@ export function TemplatesList() {
                     {fieldEntries.slice(0, 4).map((f, i) => (
                       <span
                         key={i}
+                        title={f.description ? `${f.name}: ${f.description}` : f.name}
                         className="text-[10px] bg-zinc-100 text-zinc-700 px-1.5 py-0.5 rounded font-medium truncate max-w-[120px]"
                       >
                         {f.name}
