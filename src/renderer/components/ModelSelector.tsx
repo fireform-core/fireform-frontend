@@ -3,10 +3,20 @@ import { ChevronDown, Loader2 } from 'lucide-react'
 import { useStore } from '../store'
 import {
   describeLLMError,
+  testLLMModel,
   type LLMModelChoice,
   type LLMProviderName,
 } from '../lib/api'
 import { defaultChoice, optionsFor, providersWithOllama } from '../lib/llmModels'
+import {
+  formatLanguageCompatibilityMessage,
+  formatUnverifiedModelNotice,
+  getCompatibilityBadgeText,
+  getModelCompatibilityStatus,
+  getModelTestButtonLabel,
+  runModelCompatibilityCheck,
+  type ModelTestFeedback,
+} from '../lib/languageSupport'
 import { cn } from '../lib/utils'
 
 export function ModelSelector({
@@ -21,6 +31,7 @@ export function ModelSelector({
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const modelDownload = useStore(state => state.modelDownload)
   const startModelDownload = useStore(state => state.startModelDownload)
+  const language = useStore(state => state.language)
   const [draft, setDraft] = useState<{
     choice: LLMModelChoice
     catalog: typeof catalog
@@ -28,6 +39,8 @@ export function ModelSelector({
   } | null>(null)
   const [loadFinished, setLoadFinished] = useState(false)
   const [error, setError] = useState('')
+  const [testingModel, setTestingModel] = useState(false)
+  const [testResult, setTestResult] = useState<ModelTestFeedback | null>(null)
 
   useEffect(() => {
     if (catalog) return
@@ -55,7 +68,7 @@ export function ModelSelector({
   const draftChoice = draft?.catalog === catalog && draft.selectionKey === selectionKey
     ? draft.choice
     : null
-  const baseChoice = selectedLLM || (catalog ? defaultChoice(catalog) : null)
+  const baseChoice = selectedLLM || (catalog ? defaultChoice(catalog, language) : null)
   const selectedProvider = draftChoice?.provider || baseChoice?.provider || 'ollama'
   const selectedModel = draftChoice?.model || baseChoice?.model || ''
   const provider = providers.find(item => item.provider === selectedProvider)
@@ -78,6 +91,34 @@ export function ModelSelector({
   const downloadFailed = modelDownload?.status === 'error' &&
     modelDownload.provider === selectedProvider &&
     modelDownload.model === selectedModel
+  const selectedCompatibility = selectedOption
+    ? getModelCompatibilityStatus(selectedOption.model, language)
+    : null
+  const activeTestResult =
+    testResult &&
+    testResult.provider === selectedProvider &&
+    testResult.model === selectedModel &&
+    testResult.language === language
+      ? testResult
+      : null
+
+  async function runModelTest() {
+    if (!selectedModel || testingModel) return
+    setTestingModel(true)
+    setTestResult(null)
+    try {
+      const feedback = await runModelCompatibilityCheck({
+        provider: selectedProvider as LLMProviderName,
+        model: selectedModel,
+        language,
+        testModel: testLLMModel,
+        describeError: describeLLMError,
+      })
+      setTestResult(feedback)
+    } finally {
+      setTestingModel(false)
+    }
+  }
 
   function chooseProvider(providerName: string) {
     const nextProvider = providers.find(item => item.provider === providerName)
@@ -177,16 +218,32 @@ export function ModelSelector({
             {!quickOptions.length && <option value="">No models available</option>}
             {quickOptions.some(option => !option.downloadable) && (
               <optgroup label={selectedProvider === 'ollama' || selectedProvider === 'llama_cpp' ? 'Installed' : 'Available'}>
-                {quickOptions.filter(option => !option.downloadable).map(option => (
-                  <option key={option.model.name} value={option.model.name}>{option.model.name}</option>
-                ))}
+                {quickOptions.filter(option => !option.downloadable).map(option => {
+                  const status = getModelCompatibilityStatus(option.model, language)
+                  const suffix = language === 'hi' || status === 'incompatible'
+                    ? ` (${getCompatibilityBadgeText(status, language)})`
+                    : ''
+                  return (
+                    <option key={option.model.name} value={option.model.name}>
+                      {option.model.name}{suffix}
+                    </option>
+                  )
+                })}
               </optgroup>
             )}
             {quickOptions.some(option => option.downloadable) && (
               <optgroup label="Available to install">
-                {quickOptions.filter(option => option.downloadable).map(option => (
-                  <option key={option.model.name} value={option.model.name}>{option.model.name}</option>
-                ))}
+                {quickOptions.filter(option => option.downloadable).map(option => {
+                  const status = getModelCompatibilityStatus(option.model, language)
+                  const suffix = language === 'hi' || status === 'incompatible'
+                    ? ` (${getCompatibilityBadgeText(status, language)})`
+                    : ''
+                  return (
+                    <option key={option.model.name} value={option.model.name}>
+                      {option.model.name}{suffix}
+                    </option>
+                  )
+                })}
               </optgroup>
             )}
             {onConfigure && <option value="__fireform_more_models__">More models…</option>}
@@ -203,6 +260,66 @@ export function ModelSelector({
       )}
       {emptyMessage && !loading && <p className="text-xs text-amber-700" role="status">{emptyMessage}</p>}
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
+      {selectedOption && !selectedOption.downloadable && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-emerald-700" aria-live="polite">
+            {selectedProvider === 'ollama' || selectedProvider === 'llama_cpp' ? 'Installed' : 'Available'}
+            {selectedOption.model.loaded ? ' · Loaded in memory' : ''}
+            {(language === 'hi' || selectedCompatibility === 'incompatible') && selectedCompatibility && (
+              <span
+                className={cn(
+                  'ml-1.5 font-medium',
+                  selectedCompatibility === 'compatible'
+                    ? 'text-emerald-700'
+                    : selectedCompatibility === 'incompatible'
+                      ? 'text-red-600'
+                      : 'text-amber-700'
+                )}
+              >
+                · {getCompatibilityBadgeText(selectedCompatibility, language)}
+              </span>
+            )}
+          </p>
+          <button
+            type="button"
+            disabled={loading || downloading || testingModel || !provider?.available}
+            onClick={() => void runModelTest()}
+            className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            {getModelTestButtonLabel(language, testingModel)}
+          </button>
+        </div>
+      )}
+      {selectedCompatibility === 'incompatible' && selectedOption && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700" role="alert">
+          {formatLanguageCompatibilityMessage(
+            'UNSUPPORTED_LANGUAGE_MODEL',
+            selectedOption.model.language_note,
+            language
+          )}
+        </p>
+      )}
+      {language === 'hi' && selectedCompatibility === 'unverified' && selectedOption && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800" role="status">
+          {selectedOption.model.language_note || formatUnverifiedModelNotice(language)}
+        </p>
+      )}
+      {language === 'hi' && selectedCompatibility === 'compatible' && selectedOption?.model.language_note && (
+        <p className="text-xs text-zinc-600">{selectedOption.model.language_note}</p>
+      )}
+      {activeTestResult && (
+        <p
+          className={cn(
+            'rounded-lg border px-2.5 py-2 text-xs',
+            activeTestResult.ok
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          )}
+          role={activeTestResult.ok ? 'status' : 'alert'}
+        >
+          {activeTestResult.text}
+        </p>
+      )}
       {selectedOption?.downloadable && !isDownloadingSelected && (
         <p className="text-xs text-amber-700">This Ollama model is available to install.</p>
       )}

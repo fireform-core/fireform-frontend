@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
 import { useStore } from '../../store'
 import { useSpeechRecording } from './hooks'
-import { fillTemplate } from '../../lib/api'
+import { fillTemplate, LLMApiError } from '../../lib/api'
+import { formatLanguageCompatibilityMessage } from '../../lib/languageSupport'
 import { saveLastOutputPath } from '../../lib/storage'
 import { pluralize } from '../../lib/utils'
 
@@ -50,6 +51,7 @@ export function FillForm() {
   const {
     sttState,
     sttStatus,
+    sttError,
     start,
     togglePause,
     stop,
@@ -64,6 +66,7 @@ export function FillForm() {
       baseTextRef.current = normalized
     },
     {
+      language,
       onInterim: interim => {
         if (!interim) return
         const clean = interim.replace(/\s+/g, ' ').trim()
@@ -123,7 +126,12 @@ export function FillForm() {
       } catch (e: unknown) {
         const template = templates.find(t => t.id === id)
         const label = template?.name || `id ${id}`
-        errors.push(`${label}: ${(e as Error).message}`)
+        const detail =
+          e instanceof LLMApiError &&
+          (e.code === 'UNSUPPORTED_LANGUAGE_MODEL' || e.code === 'UNSUPPORTED_LANGUAGE')
+            ? formatLanguageCompatibilityMessage(e.code, e.message, language)
+            : (e as Error).message
+        errors.push(`${label}: ${detail}`)
       }
     }
 
@@ -190,7 +198,11 @@ export function FillForm() {
           >
             Stop &amp; Transcribe
           </button>
-          <span className="stt-status" aria-live="polite">
+          <span
+            className={`stt-status${sttError ? ' error' : ''}`}
+            role={sttError ? 'alert' : undefined}
+            aria-live="polite"
+          >
             {sttStatus}
           </span>
         </div>

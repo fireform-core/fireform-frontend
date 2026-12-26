@@ -11,6 +11,7 @@ import {
   LLMApiError,
   saveLLMProviderConfig,
   setLLMExternalConsent,
+  testLLMModel,
   validateLLMProviderConfig,
   type LLMExternalConsent,
   type LLMModelInfo,
@@ -18,6 +19,14 @@ import {
   type LLMProviderName,
 } from '../../lib/api'
 import { optionsFor, type LLMModelOption } from '../../lib/llmModels'
+import {
+  getCompatibilityBadgeText,
+  getModelCompatibilityStatus,
+  getModelTestButtonLabel,
+  runModelCompatibilityCheck,
+  type ModelTestFeedback,
+} from '../../lib/languageSupport'
+import type { SupportedLanguage } from '../../lib/storage'
 import { useStore } from '../../store'
 import type { ModelDownloadState } from '../../store'
 import type { LLMModelChoice } from '../../lib/api'
@@ -86,6 +95,9 @@ function ModelRows({
   provider,
   options,
   selectedLLM,
+  language,
+  testingModel,
+  modelTestResult,
   pinned,
   busy,
   modelDownload,
@@ -95,6 +107,7 @@ function ModelRows({
   deletingModel,
   onTogglePinned,
   onSelect,
+  onTestModel,
   onDownload,
   onCancelDownload,
   onDeleteModel,
@@ -103,6 +116,9 @@ function ModelRows({
   provider: LLMProviderName
   options: LLMModelOption[]
   selectedLLM: LLMModelChoice | null
+  language: SupportedLanguage
+  testingModel: string | null
+  modelTestResult: ModelTestFeedback | null
   pinned: string[]
   busy: boolean
   modelDownload: ModelDownloadState | null
@@ -112,6 +128,7 @@ function ModelRows({
   deletingModel: string | null
   onTogglePinned: (model: string) => void
   onSelect: (model: string) => void
+  onTestModel: (model: string) => void
   onDownload: (model: string) => void
   onCancelDownload: () => void
   onDeleteModel: (model: LLMModelInfo) => void
@@ -143,17 +160,54 @@ function ModelRows({
           && option.model.installed === true
           && option.model.manual !== true
         const deleteReasonId = `${reasonIdPrefix}-${encodeURIComponent(option.model.name)}`
+        const compatibility = getModelCompatibilityStatus(option.model, language)
+        const showCompatibility = language === 'hi' || compatibility === 'incompatible'
+        const isTestingThisModel = testingModel === option.model.name
+        const rowTestResult =
+          modelTestResult &&
+          modelTestResult.provider === provider &&
+          modelTestResult.model === option.model.name &&
+          modelTestResult.language === language
+            ? modelTestResult
+            : null
         return (
-          <li key={option.model.name} className="flex items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="truncate font-mono text-xs font-medium">{option.model.name}</p>
+          <li key={option.model.name} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate font-mono text-xs font-medium">{option.model.name}</p>
+                {showCompatibility && (
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium',
+                      compatibility === 'compatible'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : compatibility === 'incompatible'
+                          ? 'border-red-200 bg-red-50 text-red-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                    )}
+                  >
+                    {getCompatibilityBadgeText(compatibility, language)}
+                  </span>
+                )}
+              </div>
               <p className={cn('mt-1 text-[11px]', option.downloadable ? 'text-amber-700' : 'text-emerald-700')}>
                 {option.downloadable ? 'Not installed' : 'Installed'}
                 {option.model.loaded ? ' · Loaded in memory' : ''}
                 {option.model.manual ? ' · Manual' : ''}
               </p>
+              {showCompatibility && option.model.language_note && (
+                <p className="mt-1 text-[11px] text-zinc-500">{option.model.language_note}</p>
+              )}
+              {rowTestResult && (
+                <p
+                  className={cn('mt-1 text-[11px]', rowTestResult.ok ? 'text-emerald-700' : 'text-red-600')}
+                  role={rowTestResult.ok ? 'status' : 'alert'}
+                >
+                  {rowTestResult.text}
+                </p>
+              )}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 aria-label={isPinned ? `Unpin ${option.model.name}` : `Pin ${option.model.name}`}
@@ -186,13 +240,23 @@ function ModelRows({
                   </Button>
                 )
               ) : (
-                <Button
-                  type="button"
-                  variant={inUse ? 'secondary' : 'default'}
-                  onClick={() => onSelect(option.model.name)}
-                >
-                  {inUse ? 'In use' : 'Use'}
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || Boolean(testingModel)}
+                    onClick={() => onTestModel(option.model.name)}
+                  >
+                    {getModelTestButtonLabel(language, isTestingThisModel)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={inUse ? 'secondary' : 'default'}
+                    onClick={() => onSelect(option.model.name)}
+                  >
+                    {inUse ? 'In use' : 'Use'}
+                  </Button>
+                </>
               )}
               {option.model.manual && onRemoveManual && (
                 <Button type="button" variant="outline" disabled={busy} onClick={() => onRemoveManual(option.model.name)}>
@@ -259,6 +323,7 @@ export function ProviderConfigModal({
   const modelDownload = useStore(state => state.modelDownload)
   const modelDownloadController = useStore(state => state.modelDownloadController)
   const notify = useStore(state => state.notify)
+  const language = useStore(state => state.language)
   const [selectedProvider, setSelectedProvider] = useState<LLMProviderName>(initialProvider)
   const [configs, setConfigs] = useState<LLMProviderConfig[]>([])
   const [consent, setConsent] = useState<LLMExternalConsent | null>(null)
@@ -276,6 +341,8 @@ export function ProviderConfigModal({
   const [pendingDeleteModel, setPendingDeleteModel] = useState<LLMModelInfo | null>(null)
   const [deletingModel, setDeletingModel] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState('')
+  const [testingModel, setTestingModel] = useState<string | null>(null)
+  const [modelTestResult, setModelTestResult] = useState<ModelTestFeedback | null>(null)
   const modelSearchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -502,12 +569,31 @@ export function ProviderConfigModal({
     setApiKey('')
     setError('')
     setMessage('')
+    setModelTestResult(null)
     setModelSearch('')
     setPinnedModelsExpanded(true)
     setAllModelsExpanded(true)
     setSelectedProvider(provider)
     setBaseUrlOverride(null)
     setStructuredOutputOverride(null)
+  }
+
+  async function runModelCompatibilityTest(modelName: string) {
+    if (testingModel) return
+    setTestingModel(modelName)
+    setModelTestResult(null)
+    try {
+      const feedback = await runModelCompatibilityCheck({
+        provider: selectedProvider,
+        model: modelName,
+        language,
+        testModel: testLLMModel,
+        describeError: describeLLMError,
+      })
+      setModelTestResult(feedback)
+    } finally {
+      setTestingModel(null)
+    }
   }
 
   function togglePinned(model: string) {
@@ -825,6 +911,9 @@ export function ProviderConfigModal({
                         provider={selectedProvider}
                         options={visiblePinnedModels}
                         selectedLLM={selectedLLM}
+                        language={language}
+                        testingModel={testingModel}
+                        modelTestResult={modelTestResult}
                         pinned={pinnedModels}
                         busy={busy}
                         modelDownload={modelDownload}
@@ -834,6 +923,7 @@ export function ProviderConfigModal({
                         deletingModel={deletingModel}
                         onTogglePinned={togglePinned}
                         onSelect={model => void selectModel(model)}
+                        onTestModel={model => void runModelCompatibilityTest(model)}
                         onDownload={model => void startModelDownload(selectedProvider, model)}
                         onCancelDownload={() => void cancelModelDownload()}
                         onDeleteModel={model => {
@@ -864,6 +954,9 @@ export function ProviderConfigModal({
                         provider={selectedProvider}
                         options={visibleModels}
                         selectedLLM={selectedLLM}
+                        language={language}
+                        testingModel={testingModel}
+                        modelTestResult={modelTestResult}
                         pinned={pinnedModels}
                         busy={busy}
                         modelDownload={modelDownload}
@@ -873,6 +966,7 @@ export function ProviderConfigModal({
                         deletingModel={deletingModel}
                         onTogglePinned={togglePinned}
                         onSelect={model => void selectModel(model)}
+                        onTestModel={model => void runModelCompatibilityTest(model)}
                         onDownload={model => void startModelDownload(selectedProvider, model)}
                         onCancelDownload={() => void cancelModelDownload()}
                         onDeleteModel={model => {
