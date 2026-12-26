@@ -254,7 +254,7 @@ export function TemplatesList() {
             }}
             className="text-xs h-8 bg-white"
           >
-            <Upload className="w-3.5 h-3.5 mr-1" />
+            <Download className="w-3.5 h-3.5 mr-1" />
             {t.templatesList.importTemplates}
           </Button>
 
@@ -265,7 +265,7 @@ export function TemplatesList() {
             onClick={() => void handleExportAll()}
             className="text-xs h-8 bg-white"
           >
-            <Download className="w-3.5 h-3.5 mr-1" />
+            <Upload className="w-3.5 h-3.5 mr-1" />
             {exportingId === 'all' ? t.templatesList.exporting : t.templatesList.exportAll}
           </Button>
 
@@ -394,7 +394,7 @@ export function TemplatesList() {
                         title={t.templatesList.exportTemplate}
                         className="text-zinc-500 hover:text-zinc-900 px-1.5"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Upload className="w-3.5 h-3.5" />
                       </Button>
                       <Button
                         variant="default"
@@ -481,7 +481,7 @@ export function TemplatesList() {
                           title={t.templatesList.exportTemplate}
                           className="text-zinc-500 hover:text-zinc-900 px-1.5"
                         >
-                          <Download className="w-3.5 h-3.5" />
+                          <Upload className="w-3.5 h-3.5" />
                         </Button>
                         <Button
                           variant="default"
@@ -650,7 +650,7 @@ export function TemplatesList() {
                 onClick={() => void handleImportSubmit()}
                 className="bg-zinc-900 text-white hover:bg-zinc-800"
               >
-                <Upload className="w-3.5 h-3.5 mr-1" />
+                <Download className="w-3.5 h-3.5 mr-1" />
                 {importing ? t.templatesList.importing : t.templatesList.importAction}
               </Button>
             </div>
