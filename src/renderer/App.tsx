@@ -19,6 +19,7 @@ import { PdfPreviewer } from './components/PdfPreviewer'
 import { Settings } from './features/settings/Settings'
 import { cn } from './lib/utils'
 import { useTranslation } from './lib/i18n'
+import { requiresExplicitModelCompatibility } from './lib/languageSupport'
 
 const NAV_ITEMS = [
   { id: 'studio', label: 'Studio & Workspace', icon: Layers },
@@ -87,10 +88,11 @@ export function App() {
             return
           }
         }
-        if (!window.fireformDesktop && currentLanguage !== 'hi') {
+        if (!window.fireformDesktop && !requiresExplicitModelCompatibility(currentLanguage)) {
           const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
-          const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
-          if (!hasQwen) {
+          const qwenModel = ollamaProvider?.models.find(m => m.name === 'qwen2.5:3b')
+          const hasQwen = qwenModel?.installed === true
+          if (!hasQwen && qwenModel?.language_compatible !== false) {
             void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
           }
         }

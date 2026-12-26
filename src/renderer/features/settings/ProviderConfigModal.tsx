@@ -24,6 +24,7 @@ import {
   getModelCompatibilityStatus,
   getModelTestButtonLabel,
   runModelCompatibilityCheck,
+  shouldShowCompatibilityBadge,
   type ModelTestFeedback,
 } from '../../lib/languageSupport'
 import type { SupportedLanguage } from '../../lib/storage'
@@ -161,7 +162,7 @@ function ModelRows({
           && option.model.manual !== true
         const deleteReasonId = `${reasonIdPrefix}-${encodeURIComponent(option.model.name)}`
         const compatibility = getModelCompatibilityStatus(option.model, language)
-        const showCompatibility = language === 'hi' || compatibility === 'incompatible'
+        const showCompatibility = shouldShowCompatibilityBadge(language, compatibility)
         const isTestingThisModel = testingModel === option.model.name
         const rowTestResult =
           modelTestResult &&

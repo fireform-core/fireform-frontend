@@ -25,6 +25,7 @@ import {
 } from '../../lib/api'
 import { API_BASE_URL } from '../../lib/constants'
 import { localeFor, useTranslation } from '../../lib/i18n'
+import { requiresExplicitModelCompatibility } from '../../lib/languageSupport'
 import { cn } from '../../lib/utils'
 
 type DiagnosticState = 'connected' | 'degraded' | 'unreachable' | 'disabled' | 'checking'
@@ -165,9 +166,12 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
     const formatAvailableModels = (provider: LLMModelsResponse['providers'][number]): string => {
       const count = provider.models?.length ?? 0
       const base = `${count} model${count === 1 ? '' : 's'} available`
-      if (language !== 'hi') return base
+      const hasCompatibilityMetadata = (provider.models || []).some(
+        m => typeof m.language_compatible === 'boolean'
+      )
+      if (!requiresExplicitModelCompatibility(language) && !hasCompatibilityMetadata) return base
       const compatible = (provider.models || []).filter(m => m.language_compatible === true).length
-      return `${base} · ${compatible} Hindi-compatible`
+      return `${base} · ${compatible} compatible`
     }
 
     const configMap = new Map<string, LLMProviderConfig>()

@@ -124,7 +124,9 @@ export function useSpeechRecording(
     if (!voiceAvailable) {
       const msg = activeLanguage === 'hi'
         ? formatSttErrorMessage('HINDI_STT_UNAVAILABLE', undefined, activeLanguage)
-        : 'Voice input is not available here yet. Type the narrative instead.'
+        : activeLanguage !== 'en' && activeLanguage !== 'auto'
+          ? formatSttErrorMessage('STT_UNAVAILABLE', undefined, activeLanguage)
+          : 'Voice input is not available here yet. Type the narrative instead.'
       setSttError(msg)
       setSttStatus(msg)
       return

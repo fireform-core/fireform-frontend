@@ -9,6 +9,7 @@ import {
   type ModelProgress,
   type ReportFormat,
 } from '../lib/api'
+import { requiresExplicitModelCompatibility } from '../lib/languageSupport'
 import { isUsable, reconcileChoice } from '../lib/llmModels'
 import { createEmptyFieldRow } from '../lib/utils'
 import {
@@ -304,7 +305,11 @@ export const useStore = create<AppStore>((set, get) => ({
               (existingLlama?.downloadable ?? []).map(m => m.name)
             )
             const downloadable = desktopCatalog.downloadable
-              .filter(d => requestLanguage !== 'hi' || backendDownloadableNames.has(d.id))
+              .filter(
+                d =>
+                  !requiresExplicitModelCompatibility(requestLanguage) ||
+                  backendDownloadableNames.has(d.id)
+              )
               .map(d => ({
                 name: d.id,
                 installed: false as const,

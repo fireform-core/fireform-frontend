@@ -1,4 +1,5 @@
 import type { LLMModelChoice, LLMModelInfo, LLMModelsResponse, LLMProviderModels } from './api'
+import { requiresExplicitModelCompatibility } from './languageSupport'
 import type { SupportedLanguage } from './storage'
 
 export interface LLMModelOption {
@@ -54,7 +55,10 @@ export function defaultChoice(
   const providers = providersWithOllama(catalog)
   const preferredProvider = providers.find(provider => provider.provider === catalog.default.provider)
 
-  if (language === 'hi') {
+  const hasExplicitCompatibleModels = providers.some(provider =>
+    optionsFor(provider).some(item => !item.downloadable && item.model.language_compatible === true)
+  )
+  if ((language && requiresExplicitModelCompatibility(language)) || hasExplicitCompatibleModels) {
     if (isUsable(preferredProvider, catalog.default.model)) {
       const preferredOption = optionsFor(preferredProvider).find(
         item => !item.downloadable && item.model.name === catalog.default.model

@@ -7,14 +7,16 @@ import {
   type LLMModelChoice,
   type LLMProviderName,
 } from '../lib/api'
-import { defaultChoice, optionsFor, providersWithOllama } from '../lib/llmModels'
+import { defaultChoice, optionsFor, providersWithOllama, type LLMModelOption } from '../lib/llmModels'
 import {
   formatLanguageCompatibilityMessage,
   formatUnverifiedModelNotice,
   getCompatibilityBadgeText,
   getModelCompatibilityStatus,
   getModelTestButtonLabel,
+  requiresExplicitModelCompatibility,
   runModelCompatibilityCheck,
+  shouldShowCompatibilityBadge,
   type ModelTestFeedback,
 } from '../lib/languageSupport'
 import { cn } from '../lib/utils'
@@ -175,6 +177,12 @@ export function ModelSelector({
       ? 'No models are available for this provider.'
       : ''
   const showDownload = selectedOption?.downloadable && !downloading
+  const optionLabel = (option: LLMModelOption) => {
+    const status = getModelCompatibilityStatus(option.model, language)
+    return shouldShowCompatibilityBadge(language, status)
+      ? `${option.model.name} (${getCompatibilityBadgeText(status, language)})`
+      : option.model.name
+  }
 
   return (
     <div className="flex w-full flex-col gap-3">
@@ -218,32 +226,20 @@ export function ModelSelector({
             {!quickOptions.length && <option value="">No models available</option>}
             {quickOptions.some(option => !option.downloadable) && (
               <optgroup label={selectedProvider === 'ollama' || selectedProvider === 'llama_cpp' ? 'Installed' : 'Available'}>
-                {quickOptions.filter(option => !option.downloadable).map(option => {
-                  const status = getModelCompatibilityStatus(option.model, language)
-                  const suffix = language === 'hi' || status === 'incompatible'
-                    ? ` (${getCompatibilityBadgeText(status, language)})`
-                    : ''
-                  return (
-                    <option key={option.model.name} value={option.model.name}>
-                      {option.model.name}{suffix}
-                    </option>
-                  )
-                })}
+                {quickOptions.filter(option => !option.downloadable).map(option => (
+                  <option key={option.model.name} value={option.model.name}>
+                    {optionLabel(option)}
+                  </option>
+                ))}
               </optgroup>
             )}
             {quickOptions.some(option => option.downloadable) && (
               <optgroup label="Available to install">
-                {quickOptions.filter(option => option.downloadable).map(option => {
-                  const status = getModelCompatibilityStatus(option.model, language)
-                  const suffix = language === 'hi' || status === 'incompatible'
-                    ? ` (${getCompatibilityBadgeText(status, language)})`
-                    : ''
-                  return (
-                    <option key={option.model.name} value={option.model.name}>
-                      {option.model.name}{suffix}
-                    </option>
-                  )
-                })}
+                {quickOptions.filter(option => option.downloadable).map(option => (
+                  <option key={option.model.name} value={option.model.name}>
+                    {optionLabel(option)}
+                  </option>
+                ))}
               </optgroup>
             )}
             {onConfigure && <option value="__fireform_more_models__">More models…</option>}
@@ -265,7 +261,7 @@ export function ModelSelector({
           <p className="text-xs text-emerald-700" aria-live="polite">
             {selectedProvider === 'ollama' || selectedProvider === 'llama_cpp' ? 'Installed' : 'Available'}
             {selectedOption.model.loaded ? ' · Loaded in memory' : ''}
-            {(language === 'hi' || selectedCompatibility === 'incompatible') && selectedCompatibility && (
+            {shouldShowCompatibilityBadge(language, selectedCompatibility) && selectedCompatibility && (
               <span
                 className={cn(
                   'ml-1.5 font-medium',
@@ -299,12 +295,12 @@ export function ModelSelector({
           )}
         </p>
       )}
-      {language === 'hi' && selectedCompatibility === 'unverified' && selectedOption && (
+      {requiresExplicitModelCompatibility(language) && selectedCompatibility === 'unverified' && selectedOption && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800" role="status">
           {selectedOption.model.language_note || formatUnverifiedModelNotice(language)}
         </p>
       )}
-      {language === 'hi' && selectedCompatibility === 'compatible' && selectedOption?.model.language_note && (
+      {requiresExplicitModelCompatibility(language) && selectedCompatibility === 'compatible' && selectedOption?.model.language_note && (
         <p className="text-xs text-zinc-600">{selectedOption.model.language_note}</p>
       )}
       {activeTestResult && (

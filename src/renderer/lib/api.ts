@@ -395,7 +395,7 @@ export function describeLLMError(error: unknown): string {
     LLM_RATE_LIMITED: 'The provider is rate-limiting requests or the account has no quota.',
     LLM_BAD_RESPONSE: 'The provider refused the request or returned an unsupported response.',
     LLM_CONFIG_ERROR: 'The provider configuration is invalid. Check the URL and options.',
-    UNSUPPORTED_LANGUAGE_MODEL: 'This model is not compatible with the selected language. Pick a compatible model or configure LLM_HINDI_MODELS on the server.',
+    UNSUPPORTED_LANGUAGE_MODEL: 'This model is not compatible with the selected language. Pick a compatible model or configure the server language model allowlist.',
     UNSUPPORTED_LANGUAGE: 'The selected language is not supported by the server.',
   }
   if (!code) return detail
