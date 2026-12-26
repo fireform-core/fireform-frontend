@@ -274,6 +274,23 @@ export interface LLMModelInfo {
   loaded?: boolean
   installed?: boolean
   manual?: boolean
+  language_compatible?: boolean
+  language_note?: string
+}
+
+export interface LLMTestRequest {
+  provider?: LLMProviderName
+  model?: string
+  language?: string
+}
+
+export interface LLMTestResult {
+  provider: string
+  model: string
+  ok: boolean
+  latency_ms?: number
+  detail?: string
+  error_code?: string
 }
 
 export interface DownloadableModelInfo {
@@ -378,6 +395,8 @@ export function describeLLMError(error: unknown): string {
     LLM_RATE_LIMITED: 'The provider is rate-limiting requests or the account has no quota.',
     LLM_BAD_RESPONSE: 'The provider refused the request or returned an unsupported response.',
     LLM_CONFIG_ERROR: 'The provider configuration is invalid. Check the URL and options.',
+    UNSUPPORTED_LANGUAGE_MODEL: 'This model is not compatible with the selected language. Pick a compatible model or configure LLM_HINDI_MODELS on the server.',
+    UNSUPPORTED_LANGUAGE: 'The selected language is not supported by the server.',
   }
   if (!code) return detail
   const summary = descriptions[code] || 'The provider request failed.'
@@ -390,12 +409,26 @@ export interface ModelProgress {
   total?: number
 }
 
-export async function fetchLLMModels(refresh = false): Promise<LLMModelsResponse> {
-  const query = refresh ? '?refresh=true' : ''
-  const response = await fetch(`${API_BASE_URL}/system/llm/models${query}`)
+export async function fetchLLMModels(refresh = false, language?: string): Promise<LLMModelsResponse> {
+  const params = new URLSearchParams()
+  if (refresh) params.set('refresh', 'true')
+  if (language) params.set('language', language)
+  const query = params.toString()
+  const response = await fetch(`${API_BASE_URL}/system/llm/models${query ? `?${query}` : ''}`)
   const body = await parseJsonResponse(response)
   if (!response.ok) throw llmApiError(body, response.status)
   return body as LLMModelsResponse
+}
+
+export async function testLLMModel(payload: LLMTestRequest = {}): Promise<LLMTestResult> {
+  const response = await fetch(`${API_BASE_URL}/system/llm/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw llmApiError(body, response.status)
+  return body as LLMTestResult
 }
 
 export async function deleteOllamaModel(model: string): Promise<{ model: string; deleted: true }> {
@@ -571,7 +604,7 @@ export async function fillTemplate(payload: {
     body: JSON.stringify(payload),
   })
   const body = await parseJsonResponse(response)
-  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  if (!response.ok) throw llmApiError(body, response.status)
   return body as Record<string, unknown>
 }
 
@@ -584,17 +617,58 @@ export function getTranscribeWsUrl(options?: { language?: string; translate?: bo
   return `${wsBase}/ws/transcribe${qs ? `?${qs}` : ''}`
 }
 
-export async function transcribeAudio(blob: Blob): Promise<string> {
+export async function transcribeAudio(
+  blob: Blob,
+  options?: { language?: string }
+): Promise<string> {
   const ext = (blob.type || '').split('/')[1]?.split(';')[0]?.trim() || 'webm'
   const formData = new FormData()
   formData.append('audio', blob, `recording.${ext}`)
-  const response = await fetch(`${API_BASE_URL}/forms/transcribe`, {
+  const params = new URLSearchParams()
+  if (options?.language) params.set('language', options.language)
+  const qs = params.toString()
+  const response = await fetch(`${API_BASE_URL}/forms/transcribe${qs ? `?${qs}` : ''}`, {
     method: 'POST',
     body: formData,
   })
   const body = await parseJsonResponse(response)
-  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  if (!response.ok) throw llmApiError(body, response.status)
   return ((body as Record<string, unknown>)['text'] as string || '').trim()
+}
+
+export interface VoiceInputResponse {
+  input_id: string
+  status: string
+  input_type: string
+  job_id: string
+  poll_url: string
+  estimated_processing_seconds?: number
+  created_at: string
+}
+
+export async function submitVoiceInput(payload: {
+  audio: Blob
+  filename?: string
+  language?: string
+  station_id?: string
+  responder_badge?: string
+  incident_date_hint?: string
+}): Promise<VoiceInputResponse> {
+  const ext = (payload.audio.type || '').split('/')[1]?.split(';')[0]?.trim() || 'webm'
+  const filename = payload.filename || `recording.${ext}`
+  const formData = new FormData()
+  formData.append('audio_file', payload.audio, filename)
+  if (payload.language) formData.append('language', payload.language)
+  if (payload.station_id) formData.append('station_id', payload.station_id)
+  if (payload.responder_badge) formData.append('responder_badge', payload.responder_badge)
+  if (payload.incident_date_hint) formData.append('incident_date_hint', payload.incident_date_hint)
+  const response = await fetch(`${API_BASE_URL}/input/voice`, {
+    method: 'POST',
+    body: formData,
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw llmApiError(body, response.status)
+  return body as VoiceInputResponse
 }
 
 export async function resolvePreviewUrl(path: string): Promise<string | null> {

@@ -19,7 +19,7 @@ import {
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
-import { useTranslation } from '../../lib/i18n'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
 function SettingRow({
@@ -88,6 +88,7 @@ export function Settings() {
     en: t.settings.languageEnglish,
     es: t.settings.languageSpanish,
     ca: t.settings.languageCatalan,
+    hi: 'हिन्दी (HI)',
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
@@ -550,7 +551,7 @@ export function Settings() {
                 </div>
                 <p className="text-emerald-800/80">
                   Issuer: {certStatus.issuer_cn || 'Unknown'} · Valid until:{' '}
-                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString() : '—'}
+                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString(localeFor(language)) : '—'}
                 </p>
                 {certStatus.filename && (
                   <p className="font-mono text-[11px] text-emerald-700/80">{certStatus.filename}</p>
@@ -625,11 +626,12 @@ export function Settings() {
               label={t.settings.uiLanguage}
               description={t.settings.uiLanguageDesc}
             >
-              <div className="flex items-center gap-2 justify-end">
+              <div className="flex flex-wrap items-center gap-2 justify-end">
                 {SUPPORTED_LANGUAGES.map(code => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={language === code}
                     onClick={() => setLanguage(code)}
                     className={cn(
                       'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
