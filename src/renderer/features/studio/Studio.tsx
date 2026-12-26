@@ -11,9 +11,10 @@ import {
   updateTemplate,
   makeFillable,
   fetchTemplates,
-
   fillTemplate,
+  LLMApiError,
 } from '../../lib/api'
+import { formatLanguageCompatibilityMessage } from '../../lib/languageSupport'
 import { saveLastOutputPath } from '../../lib/storage'
 import { WeatherModal } from '../weather-forecast/WeatherForecast'
 import { ZipcodeModal } from '../zipcode-resolver/ZipcodeResolver'
@@ -108,6 +109,7 @@ export function Studio() {
   const {
     sttState,
     sttStatus,
+    sttError,
     start: startRecordingRaw,
     stop: stopRecording,
   } = useSpeechRecording(
@@ -122,6 +124,7 @@ export function Studio() {
       }
     },
     {
+      language,
       onInterim: interim => {
         if (interim) {
           const clean = interim.replace(/\s+/g, ' ').trim()
@@ -134,6 +137,7 @@ export function Studio() {
 
   const startRecording = () => {
     baseNarrativeRef.current = narrativeText.trim()
+    setStatusMessage(prev => (prev?.type === 'error' ? null : prev))
     void startRecordingRaw()
   }
 
@@ -142,10 +146,10 @@ export function Studio() {
     if (!sttStatus || sttStatus === 'Transcription added.') return
     // In-progress states are shown on the dictation button itself
     if (/^(Recording|Paused|Finishing capture|Whisper offline)/.test(sttStatus)) return
-    const isError = /denied|failed|not available|no speech|nothing recorded/i.test(sttStatus)
+    const isError = Boolean(sttError) || /denied|failed|not available|unavailable|not supported|no speech|nothing recorded/i.test(sttStatus)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatusMessage({ text: `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
-  }, [sttStatus])
+    setStatusMessage({ text: sttError ? sttStatus : `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
+  }, [sttStatus, sttError])
 
 
 
@@ -439,7 +443,17 @@ export function Studio() {
         setStatusMessage({ text: 'Document filled and PDF created!', type: 'success' })
       }
     } catch (err: any) {
-      setStatusMessage({ text: `Fill failed: ${err.message}`, type: 'error' })
+      if (
+        err instanceof LLMApiError &&
+        (err.code === 'UNSUPPORTED_LANGUAGE_MODEL' || err.code === 'UNSUPPORTED_LANGUAGE')
+      ) {
+        setStatusMessage({
+          text: formatLanguageCompatibilityMessage(err.code, err.message, language),
+          type: 'error',
+        })
+      } else {
+        setStatusMessage({ text: `Fill failed: ${err.message}`, type: 'error' })
+      }
     } finally {
       setIsFilling(false)
     }

@@ -1,10 +1,14 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { fetchVoiceAvailable, getTranscribeWsUrl, transcribeAudio } from '../../lib/api'
+import { fetchVoiceAvailable, getTranscribeWsUrl, LLMApiError, transcribeAudio } from '../../lib/api'
+import { formatSttErrorMessage } from '../../lib/languageSupport'
+import type { SupportedLanguage } from '../../lib/storage'
+import { useStore } from '../../store'
 
 export type SttState = 'idle' | 'recording' | 'paused' | 'transcribing'
 
 interface UseSpeechRecordingOptions {
   onInterim?: (interimText: string) => void
+  language?: SupportedLanguage | 'auto'
 }
 
 function downsampleAndConvertToPCM(
@@ -42,10 +46,13 @@ export function useSpeechRecording(
   onTranscribed: (text: string) => void,
   options?: UseSpeechRecordingOptions
 ) {
+  const storeLanguage = useStore(s => s.language)
   const [sttState, setSttState] = useState<SttState>('idle')
   const [sttStatus, setSttStatus] = useState('')
+  const [sttError, setSttError] = useState<string | null>(null)
   const [interimTranscript, setInterimTranscript] = useState('')
   const sessionIdRef = useRef(0)
+  const sessionLanguageRef = useRef<string | undefined>(undefined)
   const isMountedRef = useRef(true)
   const onInterimRef = useRef(options?.onInterim)
   useEffect(() => {
@@ -98,11 +105,16 @@ export function useSpeechRecording(
   const start = useCallback(async () => {
     if (!isMountedRef.current) return
     const sessionId = ++sessionIdRef.current
+    const activeLanguage = options?.language ?? storeLanguage
+    sessionLanguageRef.current = activeLanguage
+    setSttError(null)
     cleanupAudio()
     const isSessionActive = () =>
       isMountedRef.current && sessionIdRef.current === sessionId
     if (!navigator.mediaDevices?.getUserMedia) {
-      setSttStatus('Microphone capture not available.')
+      const msg = 'Microphone capture not available.'
+      setSttError(msg)
+      setSttStatus(msg)
       return
     }
 
@@ -110,7 +122,13 @@ export function useSpeechRecording(
     const voiceAvailable = await fetchVoiceAvailable()
     if (!isSessionActive()) return
     if (!voiceAvailable) {
-      setSttStatus('Voice input is not available here yet. Type the narrative instead.')
+      const msg = activeLanguage === 'hi'
+        ? formatSttErrorMessage('HINDI_STT_UNAVAILABLE', undefined, activeLanguage)
+        : activeLanguage !== 'en' && activeLanguage !== 'auto'
+          ? formatSttErrorMessage('STT_UNAVAILABLE', undefined, activeLanguage)
+          : 'Voice input is not available here yet. Type the narrative instead.'
+      setSttError(msg)
+      setSttStatus(msg)
       return
     }
     let stream: MediaStream
@@ -120,7 +138,9 @@ export function useSpeechRecording(
       })
     } catch {
       if (isSessionActive()) {
-        setSttStatus('Microphone permission denied.')
+        const msg = 'Microphone permission denied.'
+        setSttError(msg)
+        setSttStatus(msg)
       }
       return
     }
@@ -147,7 +167,7 @@ export function useSpeechRecording(
     } catch { /* MediaRecorder unavailable */ }
 
     // 2. Open WebSocket for live streaming
-    const wsUrl = getTranscribeWsUrl({ translate: false })
+    const wsUrl = getTranscribeWsUrl({ language: activeLanguage, translate: false })
     try {
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
@@ -176,14 +196,30 @@ export function useSpeechRecording(
             finalReceivedRef.current = true
             setInterimTranscript(incomingText)
             onTranscribed(incomingText)
+            setSttError(null)
             setSttStatus(incomingText ? 'Transcription added.' : 'No speech detected.')
             cleanupAudio()
             setSttState('idle')
           } else if (data.type === 'error') {
             isStreamingRef.current = false
-            const code = data.error_code as string
-            if (code === 'WHISPER_UNAVAILABLE') {
+            const code = typeof data.error_code === 'string' ? data.error_code : undefined
+            const detail = typeof data.message === 'string' ? data.message : undefined
+            if (
+              code === 'HINDI_STT_UNAVAILABLE' ||
+              code === 'UNSUPPORTED_LANGUAGE_MODEL' ||
+              code === 'UNSUPPORTED_LANGUAGE'
+            ) {
+              isTranscriptionCompletedRef.current = true
+              const message = formatSttErrorMessage(code, detail, activeLanguage)
+              setSttError(message)
+              setSttStatus(message)
+              cleanupAudio()
+              setSttState('idle')
+            } else if (code === 'WHISPER_UNAVAILABLE') {
               setSttStatus('Whisper offline — falling back to batch mode.')
+            } else if (detail) {
+              setSttError(detail)
+              setSttStatus(detail)
             }
           }
         } catch { /* non-JSON frame */ }
@@ -232,7 +268,7 @@ export function useSpeechRecording(
 
     setSttState('recording')
     setSttStatus('Recording…')
-  }, [cleanupAudio, onTranscribed])
+  }, [cleanupAudio, onTranscribed, options?.language, storeLanguage])
 
   const togglePause = useCallback(() => {
     const recorder = mediaRecorderRef.current
@@ -316,14 +352,21 @@ export function useSpeechRecording(
     }
 
     try {
-      const text = await transcribeAudio(blob)
+      const text = await transcribeAudio(blob, { language: sessionLanguageRef.current })
       if (sessionIdRef.current !== sessionId) return
       const clean = (text || '').replace(/\s+/g, ' ').trim()
       onTranscribed(clean)
+      setSttError(null)
       setSttStatus(clean ? 'Transcription added.' : 'No speech detected.')
     } catch (e: unknown) {
       if (sessionIdRef.current !== sessionId) return
-      setSttStatus(`Transcription failed: ${(e as Error).message}`)
+      const code = e instanceof LLMApiError ? e.code : undefined
+      const rawMessage = e instanceof Error ? e.message : String(e)
+      const message = code
+        ? formatSttErrorMessage(code, rawMessage, sessionLanguageRef.current)
+        : `Transcription failed: ${rawMessage}`
+      setSttError(message)
+      setSttStatus(message)
     }
     cleanupAudio()
     setSttState('idle')
@@ -343,6 +386,7 @@ export function useSpeechRecording(
   return {
     sttState,
     sttStatus,
+    sttError,
     interimTranscript,
     start,
     togglePause,

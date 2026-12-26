@@ -272,7 +272,7 @@ export function StudioSidebar({
                     disabled={isTranscribing}
                     aria-pressed={isRecording}
                     className={cn(
-                      'absolute right-4 bottom-3 h-7 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-xs',
+                      'absolute right-4 bottom-3 min-h-7 py-1 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-60 shadow-xs',
                       isRecording
                         ? 'bg-red-600 text-white hover:bg-red-700'
                         : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900'

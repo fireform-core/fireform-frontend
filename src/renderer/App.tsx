@@ -19,6 +19,7 @@ import { PdfPreviewer } from './components/PdfPreviewer'
 import { Settings } from './features/settings/Settings'
 import { cn } from './lib/utils'
 import { useTranslation } from './lib/i18n'
+import { requiresExplicitModelCompatibility } from './lib/languageSupport'
 
 const NAV_ITEMS = [
   { id: 'studio', label: 'Studio & Workspace', icon: Layers },
@@ -48,12 +49,17 @@ export function App() {
     cancelModelDownload: s.cancelModelDownload,
   }))
 
+  const language = useStore(s => s.language)
   const [ready, setReady] = useState(false)
   const [showDesktopSetup, setShowDesktopSetup] = useState(false)
   const downloadProgress = modelDownload?.progress
   const downloadPercentage = downloadProgress?.completed != null && downloadProgress.total
     ? Math.min(100, Math.round((downloadProgress.completed / downloadProgress.total) * 100))
     : null
+
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
 
   useEffect(() => {
     waitForBackend().then(async () => {
@@ -72,7 +78,8 @@ export function App() {
       // Onboarding: check if bundled llama.cpp needs initial .gguf setup,
       // otherwise fall back to Ollama provisioning when running without bundled llama-server.
       try {
-        const catalog = await fetchLLMModels()
+        const currentLanguage = useStore.getState().language
+        const catalog = await fetchLLMModels(false, currentLanguage)
         const anyAvailable = catalog.providers.some(p => p.available && p.models.length > 0)
         if (!anyAvailable && window.fireformDesktop) {
           const setup = await window.fireformDesktop.getSetupStatus()
@@ -81,10 +88,11 @@ export function App() {
             return
           }
         }
-        if (!window.fireformDesktop) {
+        if (!window.fireformDesktop && !requiresExplicitModelCompatibility(currentLanguage)) {
           const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
-          const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
-          if (!hasQwen) {
+          const qwenModel = ollamaProvider?.models.find(m => m.name === 'qwen2.5:3b')
+          const hasQwen = qwenModel?.installed === true
+          if (!hasQwen && qwenModel?.language_compatible !== false) {
             void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
           }
         }

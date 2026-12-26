@@ -24,7 +24,7 @@ import { Badge } from '../../components/ui/badge'
 import { Input } from '../../components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { cn } from '../../lib/utils'
-import { useTranslation } from '../../lib/i18n'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import {
   describePeriod,
   downloadBlob,
@@ -390,7 +390,8 @@ function JsonReportView({
   fileStem: string
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
+  const locale = localeFor(language)
   const { summary, submissions } = report
   const { setPreviewPath, setActiveTab } = useStore(s => ({
     setPreviewPath: s.setPreviewPath,
@@ -414,7 +415,7 @@ function JsonReportView({
             <Badge variant="outline" className="text-[10px] font-mono capitalize">{report.period_type}</Badge>
           </h2>
           <p className="text-[11px] text-zinc-500 font-mono">
-            {formatDate(summary.date_from)} – {formatDate(summary.date_to)} · {t.reports.generated} {formatDateTime(report.generated_at)}
+            {formatDate(summary.date_from, locale)} – {formatDate(summary.date_to, locale)} · {t.reports.generated} {formatDateTime(report.generated_at, locale)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -429,12 +430,12 @@ function JsonReportView({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label={t.reports.totalSubmissions} value={summary.total_submissions} />
-        <StatCard label={t.reports.templatesUsed} value={templateEntries.length} />
+        <StatCard label={t.reports.totalSubmissions} value={formatCount(summary.total_submissions, locale)} />
+        <StatCard label={t.reports.templatesUsed} value={formatCount(templateEntries.length, locale)} />
         <StatCard label={t.reports.mostActiveTemplate} value={mostActiveTemplate} />
       </div>
 
-      <BreakdownCard title={t.reports.submissionsByTemplate} data={summary.by_template} barClass="bg-red-600" emptyText={t.reports.noDataForPeriod} />
+      <BreakdownCard title={t.reports.submissionsByTemplate} data={summary.by_template} barClass="bg-red-600" emptyText={t.reports.noDataForPeriod} locale={locale} />
 
       {summary.groups.length > 0 && (
         <Card>
@@ -453,7 +454,7 @@ function JsonReportView({
                 {summary.groups.map(group => (
                   <tr key={group.period}>
                     <td className="py-2 font-medium text-zinc-900">{group.period}</td>
-                    <td className="py-2 text-right font-mono">{group.submission_count}</td>
+                    <td className="py-2 text-right font-mono">{formatCount(group.submission_count, locale)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -464,7 +465,7 @@ function JsonReportView({
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold text-zinc-900">{t.reports.formSubmissions} ({submissions.length})</CardTitle>
+          <CardTitle className="text-sm font-semibold text-zinc-900">{t.reports.formSubmissions} ({formatCount(submissions.length, locale)})</CardTitle>
         </CardHeader>
         <CardContent>
           {submissions.length === 0 ? (
@@ -488,7 +489,7 @@ function JsonReportView({
                         #{sub.id}
                       </td>
                       <td className="py-2 pr-2 font-mono text-zinc-600">
-                        {sub.created_at ? formatDateTime(sub.created_at) : '—'}
+                        {sub.created_at ? formatDateTime(sub.created_at, locale) : '—'}
                       </td>
                       <td className="py-2 pr-2">
                         <Badge variant="secondary" className="text-[10px]">{sub.template_name || 'Unknown'}</Badge>
@@ -541,11 +542,13 @@ function BreakdownCard({
   data,
   barClass,
   emptyText = 'No data for this period.',
+  locale,
 }: {
   title: string
   data: Record<string, number>
   barClass: string
   emptyText?: string
+  locale?: string
 }) {
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1])
   const max = Math.max(1, ...entries.map(([, count]) => count))
@@ -562,7 +565,7 @@ function BreakdownCard({
             <div key={key}>
               <div className="flex justify-between text-[11px] mb-1">
                 <span className="font-medium text-zinc-700">{humanize(key)}</span>
-                <span className="font-mono text-zinc-500">{count}</span>
+                <span className="font-mono text-zinc-500">{formatCount(count, locale)}</span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
                 <div className={cn('h-full rounded-full', barClass)} style={{ width: `${(count / max) * 100}%` }} />
@@ -588,20 +591,24 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function formatCount(value: number, locale?: string): string {
+  return locale ? value.toLocaleString(locale) : String(value)
+}
+
 // Calendar dates ("2026-07-01") are parsed as local dates so they don't shift a day in
 // timezones west of UTC.
-function formatDate(value: string | null | undefined): string {
+function formatDate(value: string | null | undefined, locale?: string): string {
   if (!value) return '—'
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-function formatDateTime(value: string): string {
+function formatDateTime(value: string, locale?: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleString(locale, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
