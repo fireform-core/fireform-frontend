@@ -91,6 +91,7 @@ export function Settings() {
     hi: 'हिन्दी (HI)',
     'zh-Hans': '简体中文',
     fr: 'Français',
+    'pt-BR': 'Português (Brasil)',
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)

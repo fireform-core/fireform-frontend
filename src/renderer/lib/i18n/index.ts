@@ -4,6 +4,7 @@ import { ca } from './locales/ca'
 import { hi } from './locales/hi'
 import { zhHans } from './locales/zh-Hans'
 import { fr } from './locales/fr'
+import { ptBR } from './locales/pt-BR'
 import type { SupportedLanguage } from '../storage'
 import { useStore } from '../../store'
 
@@ -14,6 +15,7 @@ export const translations: Record<SupportedLanguage, Translations> = {
   hi,
   'zh-Hans': zhHans,
   fr,
+  'pt-BR': ptBR,
 }
 
 export function useTranslation() {
@@ -34,6 +36,7 @@ const LOCALES: Record<SupportedLanguage, string | undefined> = {
   hi: 'hi-IN',
   'zh-Hans': 'zh-CN',
   fr: 'fr-FR',
+  'pt-BR': 'pt-BR',
 }
 
 export function localeFor(language: SupportedLanguage): string | undefined {
