@@ -19,7 +19,7 @@ import {
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
-import { useTranslation } from '../../lib/i18n'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
 function SettingRow({
@@ -38,7 +38,7 @@ function SettingRow({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-6 py-4 border-b border-zinc-100 last:border-0',
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6 py-4 border-b border-zinc-100 last:border-0',
         disabled && 'opacity-50 pointer-events-none select-none'
       )}
     >
@@ -53,7 +53,7 @@ function SettingRow({
         </div>
         <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">{description}</p>
       </div>
-      <div className="w-full max-w-sm flex-shrink-0">{children}</div>
+      <div className="w-full sm:w-auto sm:max-w-lg sm:flex-shrink-0">{children}</div>
     </div>
   )
 }
@@ -88,6 +88,10 @@ export function Settings() {
     en: t.settings.languageEnglish,
     es: t.settings.languageSpanish,
     ca: t.settings.languageCatalan,
+    hi: t.settings.languageHindi,
+    'zh-Hans': t.settings.languageChinese,
+    fr: t.settings.languageFrench,
+    'pt-BR': t.settings.languagePortuguese,
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
@@ -550,7 +554,7 @@ export function Settings() {
                 </div>
                 <p className="text-emerald-800/80">
                   Issuer: {certStatus.issuer_cn || 'Unknown'} · Valid until:{' '}
-                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString() : '—'}
+                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString(localeFor(language)) : '—'}
                 </p>
                 {certStatus.filename && (
                   <p className="font-mono text-[11px] text-emerald-700/80">{certStatus.filename}</p>
@@ -625,11 +629,12 @@ export function Settings() {
               label={t.settings.uiLanguage}
               description={t.settings.uiLanguageDesc}
             >
-              <div className="flex items-center gap-2 justify-end">
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {SUPPORTED_LANGUAGES.map(code => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={language === code}
                     onClick={() => setLanguage(code)}
                     className={cn(
                       'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',

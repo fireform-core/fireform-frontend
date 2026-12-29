@@ -25,6 +25,8 @@ import { cn } from '../../lib/utils'
 
 export function Submissions() {
   const { t, language } = useTranslation()
+  const locale = localeFor(language)
+  const formatCount = (value: number) => (locale ? value.toLocaleString(locale) : String(value))
   const { setActiveTab, setPreviewPath } = useStore(s => ({
     setActiveTab: s.setActiveTab,
     setPreviewPath: s.setPreviewPath,
@@ -167,7 +169,7 @@ export function Submissions() {
               )}
             >
               <FileText className="w-3.5 h-3.5" />
-              {t.submissions.generatedPdfs} ({totalSubmissions})
+              {t.submissions.generatedPdfs} ({formatCount(totalSubmissions)})
             </button>
             <button
               type="button"
@@ -194,8 +196,8 @@ export function Submissions() {
       {/* Sub-Tab 1: Generated PDFs List */}
       {activeSubTab === 'list' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="relative w-72">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="relative w-full sm:w-72">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
               <Input
                 value={searchQuery}
@@ -205,7 +207,7 @@ export function Submissions() {
               />
             </div>
             <span className="text-xs font-mono text-zinc-400">
-              {t.submissions.showing} {filteredSubmissions.length} {t.submissions.of} {totalSubmissions} {t.submissions.records}
+              {t.submissions.showing} {formatCount(filteredSubmissions.length)} {t.submissions.of} {formatCount(totalSubmissions)} {t.submissions.records}
             </span>
           </div>
 
@@ -218,7 +220,7 @@ export function Submissions() {
               </p>
             </div>
           ) : (
-            <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden shadow-xs">
+            <div className="bg-white border border-zinc-200 rounded-lg overflow-x-auto shadow-xs">
               <table className="w-full text-left text-xs">
                 <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase font-mono text-[10px]">
                   <tr>
@@ -282,7 +284,7 @@ export function Submissions() {
                   {t.submissions.totalDocsFiled}
                 </CardDescription>
                 <CardTitle className="text-2xl font-black tracking-tight text-zinc-900 mt-1">
-                  {totalSubmissions}
+                  {formatCount(totalSubmissions)}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -304,7 +306,7 @@ export function Submissions() {
               </CardHeader>
               <CardContent>
                 <Badge variant="outline" className="text-[10px] font-mono">
-                  {topTemplateCount} {topTemplateCount === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural}
+                  {formatCount(topTemplateCount)} {topTemplateCount === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural}
                 </Badge>
               </CardContent>
             </Card>
@@ -384,7 +386,7 @@ export function Submissions() {
                         <div key={tItem.template_name} className="space-y-1">
                           <div className="flex justify-between text-xs font-medium">
                             <span className="truncate max-w-[220px] text-zinc-800">{tItem.template_name}</span>
-                            <span className="font-mono text-zinc-500 font-semibold">{tItem.count}</span>
+                            <span className="font-mono text-zinc-500 font-semibold">{formatCount(tItem.count)}</span>
                           </div>
                           <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
                             <div
