@@ -9,11 +9,20 @@ import {
   Trash2,
   Plus,
   Info,
+  Download,
+  Upload,
 } from 'lucide-react'
 import { useStore } from '../../store'
 import { useTranslation } from '../../lib/i18n'
 import { TYPE_VALUE_TO_LABEL } from '../../lib/constants'
 import { cn } from '../../lib/utils'
+import {
+  exportTemplateBundle,
+  exportTemplatesBundle,
+  fetchTemplates,
+  importTemplatesBundle,
+  type ImportConflictStrategy,
+} from '../../lib/api'
 import type { TemplatesView } from '../../lib/storage'
 import { loadTemplatesView, saveTemplatesView } from '../../lib/storage'
 import { useDeleteTemplate } from '../../lib/useDeleteTemplate'
@@ -54,10 +63,22 @@ function getFieldEntries(fields: Record<string, any> = {}): Array<{ name: string
   }))
 }
 
+function triggerBrowserDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function TemplatesList() {
   const { t } = useTranslation()
-  const { templates, setActiveTab, setPreviewPath } = useStore(s => ({
+  const { templates, setTemplates, setActiveTab, setPreviewPath } = useStore(s => ({
     templates: s.templates,
+    setTemplates: s.setTemplates,
     setActiveTab: s.setActiveTab,
     setPreviewPath: s.setPreviewPath,
   }))
@@ -68,19 +89,86 @@ export function TemplatesList() {
     name: string
     description: string
   } | null>(null)
+  const [exportingId, setExportingId] = useState<number | 'all' | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importFile, setImportFile] = useState<File | null>(null)
+  const [conflictStrategy, setConflictStrategy] = useState<ImportConflictStrategy>('rename')
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    if (!selectedDescription) return
+    if (!selectedDescription && !importOpen) return
 
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setSelectedDescription(null)
+        if (!importing) setImportOpen(false)
       }
     }
 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [selectedDescription])
+  }, [selectedDescription, importOpen, importing])
+
+  async function handleExportSingle(templateId: number) {
+    setExportingId(templateId)
+    setNotice(null)
+    try {
+      const { blob, filename } = await exportTemplateBundle(templateId)
+      triggerBrowserDownload(blob, filename)
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : t.templatesList.exportFailed,
+      })
+    } finally {
+      setExportingId(null)
+    }
+  }
+
+  async function handleExportAll() {
+    if (templates.length === 0) return
+    setExportingId('all')
+    setNotice(null)
+    try {
+      const { blob, filename } = await exportTemplatesBundle()
+      triggerBrowserDownload(blob, filename)
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : t.templatesList.exportFailed,
+      })
+    } finally {
+      setExportingId(null)
+    }
+  }
+
+  async function handleImportSubmit() {
+    if (!importFile) return
+    setImporting(true)
+    setNotice(null)
+    try {
+      const res = await importTemplatesBundle(importFile, conflictStrategy)
+      const refreshed = await fetchTemplates()
+      setTemplates(refreshed)
+      setNotice({
+        kind: 'success',
+        text: t.templatesList.importSummary
+          .replace('{imported}', String(res.imported.length))
+          .replace('{updated}', String(res.updated.length))
+          .replace('{skipped}', String(res.skipped.length)),
+      })
+      setImportOpen(false)
+      setImportFile(null)
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : t.templatesList.importFailed,
+      })
+    } finally {
+      setImporting(false)
+    }
+  }
   const del = useDeleteTemplate()
 
   function changeView(next: TemplatesView) {
@@ -158,6 +246,30 @@ export function TemplatesList() {
           </div>
 
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setImportFile(null)
+              setImportOpen(true)
+            }}
+            className="text-xs h-8 bg-white"
+          >
+            <Download className="w-3.5 h-3.5 mr-1" />
+            {t.templatesList.importTemplates}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={templates.length === 0 || exportingId === 'all'}
+            onClick={() => void handleExportAll()}
+            className="text-xs h-8 bg-white"
+          >
+            <Upload className="w-3.5 h-3.5 mr-1" />
+            {exportingId === 'all' ? t.templatesList.exporting : t.templatesList.exportAll}
+          </Button>
+
+          <Button
             onClick={() => studioGuard.open(null)}
             className="bg-zinc-900 hover:bg-zinc-800 text-white text-xs h-8"
           >
@@ -166,6 +278,26 @@ export function TemplatesList() {
           </Button>
         </div>
       </div>
+
+      {notice && (
+        <div
+          className={cn(
+            'flex items-center justify-between rounded-md border px-3 py-2 text-xs',
+            notice.kind === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800'
+          )}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="ml-3 font-medium underline underline-offset-2"
+          >
+            {t.templatesList.dismiss}
+          </button>
+        </div>
+      )}
 
       {/* Content View (Grid or Table) */}
       {filteredTemplates.length === 0 ? (
@@ -255,6 +387,16 @@ export function TemplatesList() {
 
                     <div className="flex items-center gap-1">
                       <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={exportingId === tpl.id}
+                        onClick={() => void handleExportSingle(tpl.id)}
+                        title={t.templatesList.exportTemplate}
+                        className="text-zinc-500 hover:text-zinc-900 px-1.5"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
                         variant="default"
                         size="xs"
                         onClick={() => handleOpenInStudio(tpl.id)}
@@ -330,6 +472,16 @@ export function TemplatesList() {
                         >
                           <Info className="w-3 h-3 mr-1" />
                           {t.templatesList.description}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={exportingId === tpl.id}
+                          onClick={() => void handleExportSingle(tpl.id)}
+                          title={t.templatesList.exportTemplate}
+                          className="text-zinc-500 hover:text-zinc-900 px-1.5"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
                         </Button>
                         <Button
                           variant="default"
@@ -426,6 +578,80 @@ export function TemplatesList() {
                 onClick={() => setSelectedDescription(null)}
               >
                 {t.templatesList.close}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {importOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={e => {
+            if (e.target === e.currentTarget && !importing) {
+              setImportOpen(false)
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl space-y-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-templates-title"
+          >
+            <div>
+              <h3 id="import-templates-title" className="text-sm font-semibold text-zinc-900">
+                {t.templatesList.importModalTitle}
+              </h3>
+              <p className="text-xs text-zinc-500 mt-1">{t.templatesList.importModalDesc}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-700">
+                {t.templatesList.bundleFile}
+              </label>
+              <Input
+                type="file"
+                accept=".zip,.fireform.zip,application/zip"
+                onChange={e => setImportFile(e.target.files?.[0] || null)}
+                className="text-xs bg-white"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-700">
+                {t.templatesList.conflictStrategy}
+              </label>
+              <select
+                value={conflictStrategy}
+                onChange={e => setConflictStrategy(e.target.value as ImportConflictStrategy)}
+                className="w-full rounded-md border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900"
+              >
+                <option value="rename">{t.templatesList.conflictRename}</option>
+                <option value="skip">{t.templatesList.conflictSkip}</option>
+                <option value="overwrite">{t.templatesList.conflictOverwrite}</option>
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={importing}
+                onClick={() => setImportOpen(false)}
+              >
+                {t.templatesList.close}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!importFile || importing}
+                onClick={() => void handleImportSubmit()}
+                className="bg-zinc-900 text-white hover:bg-zinc-800"
+              >
+                <Download className="w-3.5 h-3.5 mr-1" />
+                {importing ? t.templatesList.importing : t.templatesList.importAction}
               </Button>
             </div>
           </div>
