@@ -132,18 +132,11 @@ interface AppStore {
   setActiveReport: (report: ActiveReport | null) => void
 }
 
-// Unsaved changes compared with the saved template (or anything entered for a new one)
-export function selectStudioDraftDirty(state: AppStore): boolean {
-  const draft = state.studioDraft
-  if (draft.fieldsEdited || draft.pdfChanged || draft.descriptionEdited) return true
-  const saved = state.templates.find(t => t.id === draft.seededTemplateId)
-  return draft.templateName.trim() !== (saved?.name ?? '').trim()
-}
-
-// Work that a reload, window close or quit would lose (see beforeunload in App)
-export function selectHasUnsavedWork(state: AppStore): boolean {
-  return selectStudioDraftDirty(state) || (state.narrativeDirty && state.narrativeText.trim() !== '')
-}
+export {
+  selectStudioDraftDirty,
+  selectHasUnsavedWork,
+  selectStudioDiscardDirty,
+} from './selectors'
 
 export const useStore = create<AppStore>((set, get) => ({
   templates: loadTemplates(),
