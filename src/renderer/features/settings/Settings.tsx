@@ -38,7 +38,7 @@ function SettingRow({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-6 py-4 border-b border-zinc-100 last:border-0',
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6 py-4 border-b border-zinc-100 last:border-0',
         disabled && 'opacity-50 pointer-events-none select-none'
       )}
     >
@@ -625,7 +625,7 @@ export function Settings() {
               label={t.settings.uiLanguage}
               description={t.settings.uiLanguageDesc}
             >
-              <div className="flex items-center gap-2 justify-end">
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {SUPPORTED_LANGUAGES.map(code => (
                   <button
                     key={code}

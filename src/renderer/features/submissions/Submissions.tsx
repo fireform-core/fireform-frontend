@@ -157,12 +157,12 @@ export function Submissions() {
   return (
     <div className="space-y-6">
       {/* Top Header & Sub-Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">{t.submissions.title}</h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200 text-xs">
             <button
               type="button"
@@ -202,8 +202,8 @@ export function Submissions() {
       {/* Sub-Tab 1: Generated PDFs List */}
       {activeSubTab === 'list' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="relative w-72">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="relative w-full sm:w-72">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
               <Input
                 value={searchQuery}
@@ -226,7 +226,7 @@ export function Submissions() {
               </p>
             </div>
           ) : (
-            <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden shadow-xs">
+            <div className="bg-white border border-zinc-200 rounded-lg overflow-x-auto shadow-xs">
               <table className="w-full text-left text-xs">
                 <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase font-mono text-[10px]">
                   <tr>

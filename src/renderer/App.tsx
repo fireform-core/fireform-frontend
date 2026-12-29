@@ -111,14 +111,14 @@ export function App() {
   return (
     <div className="flex flex-col h-screen w-screen bg-zinc-50 text-zinc-950 font-sans overflow-hidden select-none">
       {/* Top Application Header Bar */}
-      <header className="h-12 border-b border-zinc-200 bg-white px-4 flex items-center justify-between flex-shrink-0">
+      <header className="min-h-12 border-b border-zinc-200 bg-white px-4 py-1 flex items-center justify-between flex-shrink-0">
         {/* Left: App Title and Logo */}
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-md bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
             <Flame className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <span className="text-sm font-bold tracking-tight text-zinc-900">FireForm</span>
-          <span className="text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
+          <span className="hidden sm:inline text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
             v1.1.3
           </span>
         </div>
@@ -133,6 +133,7 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
+                title={navLabel}
                 onClick={() => setActiveTab(item.id)}
                 className={cn(
                   'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none',
@@ -141,15 +142,16 @@ export function App() {
                     : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
                 )}
               >
-                <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
-                {navLabel}
+                <Icon className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
+                {/* Narrow windows only have room for the active label */}
+                <span className={isActive ? 'hidden sm:inline' : 'hidden lg:inline'}>{navLabel}</span>
               </button>
             )
           })}
         </nav>
 
         {/* Right spacer to keep center navigation balanced */}
-        <div className="w-24 flex-shrink-0" aria-hidden="true" />
+        <div className="hidden lg:block w-24 flex-shrink-0" aria-hidden="true" />
       </header>
       {modelDownload && modelDownload.status !== 'cancelled' && (
         <div
