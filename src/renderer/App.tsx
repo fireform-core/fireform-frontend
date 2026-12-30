@@ -48,12 +48,17 @@ export function App() {
     cancelModelDownload: s.cancelModelDownload,
   }))
 
+  const language = useStore(s => s.language)
   const [ready, setReady] = useState(false)
   const [showDesktopSetup, setShowDesktopSetup] = useState(false)
   const downloadProgress = modelDownload?.progress
   const downloadPercentage = downloadProgress?.completed != null && downloadProgress.total
     ? Math.min(100, Math.round((downloadProgress.completed / downloadProgress.total) * 100))
     : null
+
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
 
   useEffect(() => {
     waitForBackend().then(async () => {
@@ -111,9 +116,9 @@ export function App() {
   return (
     <div className="flex flex-col h-screen w-screen bg-zinc-50 text-zinc-950 font-sans overflow-hidden select-none">
       {/* Top Application Header Bar */}
-      <header className="h-12 border-b border-zinc-200 bg-white px-4 flex items-center justify-between flex-shrink-0">
+      <header className="h-12 border-b border-zinc-200 bg-white px-4 flex items-center justify-between gap-3 flex-shrink-0">
         {/* Left: App Title and Logo */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <div className="w-6 h-6 rounded-md bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
             <Flame className="w-3.5 h-3.5 text-amber-400" />
           </div>
@@ -124,7 +129,7 @@ export function App() {
         </div>
 
         {/* Center: Top Navigation Links (Photo 2 Pill Style) */}
-        <nav className="flex items-center gap-1 bg-zinc-100 p-1 rounded-lg border border-zinc-200 text-xs">
+        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto bg-zinc-100 p-1 rounded-lg border border-zinc-200 text-xs">
           {NAV_ITEMS.map(item => {
             const Icon = item.icon
             const isActive = activeTab === item.id || (item.id === 'studio' && activeTab === 'fillForm')
@@ -135,13 +140,13 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 className={cn(
-                  'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none',
+                  'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none whitespace-nowrap shrink-0',
                   isActive
                     ? 'bg-white text-zinc-950 shadow-xs border border-zinc-200/80'
                     : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
                 )}
               >
-                <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
+                <Icon className={cn('w-3.5 h-3.5 shrink-0', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
                 {navLabel}
               </button>
             )
@@ -149,7 +154,7 @@ export function App() {
         </nav>
 
         {/* Right spacer to keep center navigation balanced */}
-        <div className="w-24 flex-shrink-0" aria-hidden="true" />
+        <div className="hidden xl:block w-24 flex-shrink-0" aria-hidden="true" />
       </header>
       {modelDownload && modelDownload.status !== 'cancelled' && (
         <div

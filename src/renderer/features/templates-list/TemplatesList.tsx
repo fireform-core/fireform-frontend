@@ -209,8 +209,8 @@ export function TemplatesList() {
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">{t.templatesList.title}</h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative w-64">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
             <Input
               value={searchQuery}
@@ -365,7 +365,7 @@ export function TemplatesList() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-3">
                     <Button
                       variant="ghost"
                       size="xs"
@@ -422,7 +422,7 @@ export function TemplatesList() {
         </div>
       ) : (
         /* List / Table View */
-        <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden shadow-xs">
+        <div className="bg-white border border-zinc-200 rounded-lg overflow-x-auto shadow-xs">
           <table className="w-full text-left text-xs">
             <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase font-mono text-[10px]">
               <tr>

@@ -644,11 +644,17 @@ export function getTranscribeWsUrl(options?: { language?: string; translate?: bo
   return `${wsBase}/ws/transcribe${qs ? `?${qs}` : ''}`
 }
 
-export async function transcribeAudio(blob: Blob): Promise<string> {
+export async function transcribeAudio(
+  blob: Blob,
+  options?: { language?: string }
+): Promise<string> {
   const ext = (blob.type || '').split('/')[1]?.split(';')[0]?.trim() || 'webm'
   const formData = new FormData()
   formData.append('audio', blob, `recording.${ext}`)
-  const response = await fetch(`${API_BASE_URL}/forms/transcribe`, {
+  const params = new URLSearchParams()
+  if (options?.language) params.set('language', options.language)
+  const qs = params.toString()
+  const response = await fetch(`${API_BASE_URL}/forms/transcribe${qs ? `?${qs}` : ''}`, {
     method: 'POST',
     body: formData,
   })
