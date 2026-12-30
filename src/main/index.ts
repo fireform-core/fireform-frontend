@@ -58,7 +58,7 @@ function stopBackendProcess(): Promise<void> {
 
     if (process.platform === 'win32' && proc.pid) {
       try {
-        spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'])
+        spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'], { windowsHide: true })
       } catch {
         proc.kill()
       }
@@ -104,6 +104,7 @@ function startBackend(llamaServer: ActiveLlamaServer | null = getActiveLlamaServ
     const logFd = openLogFile('backend.log')
     backendProcess = spawn(backendPath, [], {
       env,
+      windowsHide: true,
       stdio: logFd === null ? 'ignore' : ['ignore', logFd, logFd],
     })
     backendProcess.on('error', err => {
@@ -420,7 +421,7 @@ app.on('will-quit', () => {
   if (backendProcess && backendProcess.pid) {
     if (process.platform === 'win32') {
       try {
-        spawn('taskkill', ['/pid', backendProcess.pid.toString(), '/T', '/F'])
+        spawn('taskkill', ['/pid', backendProcess.pid.toString(), '/T', '/F'], { windowsHide: true })
       } catch {
         backendProcess.kill()
       }

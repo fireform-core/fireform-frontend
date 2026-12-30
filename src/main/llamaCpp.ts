@@ -140,7 +140,7 @@ export function findLlamaServerExecutable(): string | null {
 
   try {
     const cmd = process.platform === 'win32' ? 'where llama-server' : 'which llama-server'
-    const out = execSync(cmd, { stdio: 'pipe' }).toString().trim().split(/\r?\n/)[0]
+    const out = execSync(cmd, { stdio: 'pipe', windowsHide: true }).toString().trim().split(/\r?\n/)[0]
     if (out && existsSync(out)) return out
   } catch {
     // not in PATH
@@ -233,6 +233,7 @@ export async function startLlamaServer(
 
   console.log(`Starting bundled llama-server (${exe}) on ${baseUrl} with model ${modelId}...`)
   const child = spawn(exe, args, {
+    windowsHide: true,
     stdio: logFd === null ? 'ignore' : ['ignore', logFd, logFd],
   })
   ownedLlamaProcess = child
@@ -267,7 +268,7 @@ export function stopOwnedLlamaServer(): void {
   activeServer = null
   if (process.platform === 'win32' && proc.pid) {
     try {
-      spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'])
+      spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'], { windowsHide: true })
     } catch {
       proc.kill()
     }
