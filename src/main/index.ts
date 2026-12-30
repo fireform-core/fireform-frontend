@@ -3,7 +3,6 @@ import { join } from 'path'
 import { existsSync, mkdirSync } from 'fs'
 import type { ChildProcess } from 'child_process'
 import { spawn } from 'child_process'
-import { ensureOllamaService, stopOwnedOllama } from './ollama'
 import {
   cancelGgufDownload,
   deleteGgufModel,
@@ -161,8 +160,8 @@ async function startLocalInference(): Promise<ActiveLlamaServer | null> {
     return null
   }
 
-  // Fallback for setups without a bundled llama-server binary
-  await ensureOllamaService()
+  // Fallback is always llama.cpp; no bundled Ollama auto-start or silent install.
+  // Users running in dev or with an external server (llama.cpp or Ollama) configure it via backend/Settings.
   return null
 }
 
@@ -430,7 +429,6 @@ app.on('will-quit', () => {
     backendProcess = null
   }
   stopOwnedLlamaServer()
-  stopOwnedOllama()
 })
 
 app.on('window-all-closed', () => {
