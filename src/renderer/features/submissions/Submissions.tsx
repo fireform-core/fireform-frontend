@@ -127,6 +127,17 @@ export function Submissions() {
     )
   }, [submissions, searchQuery])
 
+  const templateDistribution = useMemo(() => {
+    const templates = analytics?.by_template ?? []
+    const maxVal = Math.max(1, ...templates.map(item => Number(item.count) || 0))
+    return templates.map((tItem, index) => {
+      const count = Number(tItem.count) || 0
+      const pct = Math.max(0, Math.min(100, Math.round((count / maxVal) * 100)))
+      const key = `${tItem.template_name}-${index}`
+      return { key, name: tItem.template_name, count, pct }
+    })
+  }, [analytics?.by_template])
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-16 text-center">
@@ -411,27 +422,25 @@ export function Submissions() {
                 </div>
               </CardHeader>
               <CardContent>
-                {analytics.by_template.length === 0 ? (
+                {templateDistribution.length === 0 ? (
                   <div className="h-44 flex items-center justify-center text-xs text-zinc-400">
                     {t.submissions.noTemplatesFilled}
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    {analytics.by_template.map(tItem => {
-                      const maxVal = Math.max(...analytics.by_template.map(item => item.count)) || 1
-                      const pct = Math.round((tItem.count / maxVal) * 100)
-                      return (
-                        <div key={tItem.template_name} className="space-y-1">
-                          <div className="flex justify-between text-xs font-medium">
-                            <span className="truncate max-w-[220px] text-zinc-800">{tItem.template_name}</span>
-                            <span className="font-mono text-zinc-500 font-semibold">{formatCount(tItem.count)}</span>
-                          </div>
-                          <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
-                            <div
-                              style={{ width: `${pct}%` }}
-                              className="h-full bg-zinc-900 rounded-full transition-all duration-500"
-                            />
-                          </div>
+                    {templateDistribution.map(item => (
+                      <div key={item.key} className="space-y-1">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="truncate max-w-[220px] text-zinc-800">{item.name}</span>
+                          <span className="font-mono text-zinc-500 font-semibold">
+                            {formatCount(item.count)}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
+                          <div
+                            style={{ width: `${item.pct}%` }}
+                            className="h-full bg-zinc-900 rounded-full transition-all duration-500"
+                          />
                         </div>
                       </div>
                     ))}
@@ -556,9 +565,8 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
   const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
   const areaPath =
     points.length > 0
-      ? `${linePath} L ${points[points.length - 1].x} ${padding.top + graphHeight} L ${points[0].x} ${
-          padding.top + graphHeight
-        } Z`
+      ? `${linePath} L ${points[points.length - 1].x} ${padding.top + graphHeight} L ${points[0].x} ${padding.top + graphHeight
+      } Z`
       : ''
 
   return (
@@ -621,7 +629,7 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
         try {
           const parts = p.date.split('-')
           if (parts.length === 3) dateLabel = `${parts[1]}/${parts[2]}`
-        } catch {}
+        } catch { }
 
         return (
           <text
