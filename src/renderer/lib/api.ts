@@ -267,6 +267,66 @@ export async function deleteTemplate(id: number): Promise<void> {
   }
 }
 
+export type ImportConflictStrategy = 'rename' | 'skip' | 'overwrite'
+
+export interface TemplateImportResponse {
+  imported: Template[]
+  updated: Template[]
+  skipped: Array<{ name: string; reason: string }>
+}
+
+export async function exportTemplateBundle(
+  templateId: number
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${API_BASE_URL}/templates/${templateId}/export`)
+  if (!response.ok) {
+    const body = await parseJsonResponse(response)
+    throw new Error(extractErrorMessage(body, response.status))
+  }
+  const blob = await response.blob()
+  const filename = filenameFromDisposition(
+    response.headers.get('content-disposition'),
+    `template_${templateId}.fireform.zip`
+  )
+  return { blob, filename }
+}
+
+export async function exportTemplatesBundle(
+  templateIds?: number[]
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${API_BASE_URL}/templates/export`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(templateIds?.length ? { template_ids: templateIds } : {}),
+  })
+  if (!response.ok) {
+    const body = await parseJsonResponse(response)
+    throw new Error(extractErrorMessage(body, response.status))
+  }
+  const blob = await response.blob()
+  const filename = filenameFromDisposition(
+    response.headers.get('content-disposition'),
+    'fireform_templates.fireform.zip'
+  )
+  return { blob, filename }
+}
+
+export async function importTemplatesBundle(
+  file: File,
+  onConflict: ImportConflictStrategy = 'rename'
+): Promise<TemplateImportResponse> {
+  const formData = new FormData()
+  formData.append('file', file, file.name)
+  formData.append('on_conflict', onConflict)
+  const response = await fetch(`${API_BASE_URL}/templates/import`, {
+    method: 'POST',
+    body: formData,
+  })
+  const body = await parseJsonResponse(response)
+  if (!response.ok) throw new Error(extractErrorMessage(body, response.status))
+  return body as TemplateImportResponse
+}
+
 export interface LLMModelInfo {
   name: string
   size_gb?: number
@@ -654,7 +714,10 @@ export interface FormSubmissionData {
 }
 export interface AnalyticsData {
   total_submissions: number
-  by_template: { template_name: string; count: number }[]
+  active_days: number
+  average_per_active_day: number
+  busiest_day: { date: string; count: number } | null
+  by_template: { template_name: string; count: number; percentage: number }[]
   by_date: { date: string; count: number }[]
   common_terms: { word: string; count: number }[]
 }
