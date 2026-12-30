@@ -172,6 +172,8 @@ export const fr: Translations = {
     year: 'Année',
     month: 'Mois',
     quarter: 'Trimestre',
+    quarterShort: 'T{q}',
+    quarterPeriod: 'T{q} {year}',
     format: 'Format',
     pdfHint: 'Document imprimable à télécharger',
     jsonHint: 'Données structurées affichées ici',

@@ -19,7 +19,8 @@ import {
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
-import { localeFor, useTranslation } from '../../lib/i18n'
+import { useTranslation } from '../../lib/i18n'
+import { formatDate } from '../../lib/i18n/format'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
 function SettingRow({
@@ -82,7 +83,7 @@ interface ProfileState {
 }
 
 export function Settings() {
-  const { t, language } = useTranslation()
+  const { t, language, locale } = useTranslation()
   const setLanguage = useStore(state => state.setLanguage)
   const languageLabels: Record<SupportedLanguage, string> = {
     en: t.settings.languageEnglish,
@@ -554,7 +555,7 @@ export function Settings() {
                 </div>
                 <p className="text-emerald-800/80">
                   Issuer: {certStatus.issuer_cn || 'Unknown'} · Valid until:{' '}
-                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString(localeFor(language)) : '—'}
+                  {formatDate(certStatus.valid_until, locale)}
                 </p>
                 {certStatus.filename && (
                   <p className="font-mono text-[11px] text-emerald-700/80">{certStatus.filename}</p>

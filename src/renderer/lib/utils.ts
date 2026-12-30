@@ -29,7 +29,7 @@ export function withPdfViewerParams(url: string): string {
   return url && !url.includes('#') ? `${url}#navpanes=0` : url
 }
 
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale?: string): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
@@ -38,7 +38,14 @@ export function formatBytes(bytes: number): string {
     value /= 1024
     i++
   }
-  return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${units[i]}`
+  const decimals = value >= 10 || i === 0 ? 0 : 1
+  const formatted = locale
+    ? new Intl.NumberFormat(locale, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      }).format(value)
+    : value.toFixed(decimals)
+  return `${formatted} ${units[i]}`
 }
 
 export function pluralize(count: number, noun: string): string {

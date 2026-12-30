@@ -11,6 +11,7 @@ import { Input } from '../../components/ui/input'
 import { Badge } from '../../components/ui/badge'
 import { cn } from '../../lib/utils'
 import { useTranslation, type Translations } from '../../lib/i18n'
+import { formatLocalDateTime } from '../../lib/i18n/format'
 
 // ─── Field catalogue ────────────────────────────────────────────────────────
 
@@ -127,7 +128,7 @@ export function WeatherModal({
   initialLatitude,
   initialLongitude,
 }: WeatherModalProps) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const [latitude, setLatitude] = useState(initialLatitude ? String(initialLatitude) : '')
   const [longitude, setLongitude] = useState(initialLongitude ? String(initialLongitude) : '')
   const [startDate, setStartDate] = useState('')
@@ -444,9 +445,9 @@ export function WeatherModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 font-mono text-[11px]">
-                    {result.hourly.time?.slice(0, 12).map((t, idx) => (
+                    {result.hourly.time?.slice(0, 12).map((timeStr, idx) => (
                       <tr key={idx} className="hover:bg-zinc-50">
-                        <td className="p-2 font-semibold text-zinc-700">{t.replace('T', ' ')}</td>
+                        <td className="p-2 font-semibold text-zinc-700 whitespace-nowrap">{formatLocalDateTime(timeStr, locale)}</td>
                         {activeFields.map(f => {
                           const val = (result.hourly?.[f.key] as (number | null)[])?.[idx]
                           return (

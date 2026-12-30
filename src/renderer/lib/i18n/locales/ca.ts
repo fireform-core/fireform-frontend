@@ -172,6 +172,8 @@ export const ca: Translations = {
     year: "Any",
     month: "Mes",
     quarter: "Trimestre",
+    quarterShort: "T{q}",
+    quarterPeriod: "T{q} {year}",
     format: "Format",
     pdfHint: "Document imprimible per baixar",
     jsonHint: "Dades estructurades que es mostren aquí",

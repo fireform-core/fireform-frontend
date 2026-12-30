@@ -172,6 +172,8 @@ export const ptBR: Translations = {
     year: 'Ano',
     month: 'Mês',
     quarter: 'Trimestre',
+    quarterShort: 'T{q}',
+    quarterPeriod: 'T{q} {year}',
     format: 'Formato',
     pdfHint: 'Documento imprimível para download',
     jsonHint: 'Dados estruturados exibidos aqui',

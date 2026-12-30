@@ -170,6 +170,8 @@ export const en = {
     year: 'Year',
     month: 'Month',
     quarter: 'Quarter',
+    quarterShort: 'Q{q}',
+    quarterPeriod: 'Q{q} {year}',
     format: 'Format',
     pdfHint: 'Printable document to download',
     jsonHint: 'Structured data shown here',

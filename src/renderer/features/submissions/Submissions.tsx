@@ -14,7 +14,8 @@ import {
   Check,
 } from 'lucide-react'
 import { useStore } from '../../store'
-import { localeFor, useTranslation } from '../../lib/i18n'
+import { useTranslation } from '../../lib/i18n'
+import { formatDate, formatDateTime, formatNumber, formatShortDate } from '../../lib/i18n/format'
 import type { FormSubmissionData, AnalyticsData } from '../../lib/api'
 import { fetchSubmissions, fetchAnalytics } from '../../lib/api'
 import { Button } from '../../components/ui/button'
@@ -24,9 +25,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '../..
 import { cn } from '../../lib/utils'
 
 export function Submissions() {
-  const { t, language } = useTranslation()
-  const locale = localeFor(language)
-  const formatCount = (value: number) => (locale ? value.toLocaleString(locale) : String(value))
+  const { t, locale } = useTranslation()
   const { setActiveTab, setPreviewPath } = useStore(s => ({
     setActiveTab: s.setActiveTab,
     setPreviewPath: s.setPreviewPath,
@@ -95,27 +94,6 @@ export function Submissions() {
     setActiveTab('pdfPreviewer')
   }
 
-  const formatDate = (isoStr: string | null) => {
-    if (!isoStr) return 'N/A'
-    try {
-      const date = new Date(isoStr)
-      return date.toLocaleDateString(localeFor(language), {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    } catch {
-      return isoStr
-    }
-  }
-
-  // The API sends plain dates like 2026-12-25. Without the UTC option they would
-  // show as the day before in America.
-  const formatDay = (day: string) =>
-    new Date(day).toLocaleDateString(localeFor(language), { month: 'short', day: 'numeric', timeZone: 'UTC' })
-
   const filteredSubmissions = useMemo(() => {
     if (!searchQuery.trim()) return submissions
     const q = searchQuery.toLowerCase()
@@ -134,7 +112,12 @@ export function Submissions() {
       const count = Number(tItem.count) || 0
       const pct = Math.max(0, Math.min(100, Math.round((count / maxVal) * 100)))
       const key = `${tItem.template_name}-${index}`
-      return { key, name: tItem.template_name, count, pct }
+      const percentage =
+        typeof tItem.percentage === 'number' && Number.isFinite(tItem.percentage)
+          ? tItem.percentage
+          : null
+      const barWidth = Math.max(0, Math.min(100, percentage ?? pct))
+      return { key, name: tItem.template_name, count, pct, percentage, barWidth }
     })
   }, [analytics?.by_template])
 
@@ -188,7 +171,7 @@ export function Submissions() {
               )}
             >
               <FileText className="w-3.5 h-3.5" />
-              {t.submissions.generatedPdfs} ({formatCount(totalSubmissions)})
+              {t.submissions.generatedPdfs} ({formatNumber(totalSubmissions, locale)})
             </button>
             <button
               type="button"
@@ -226,7 +209,7 @@ export function Submissions() {
               />
             </div>
             <span className="text-xs font-mono text-zinc-400">
-              {t.submissions.showing} {formatCount(filteredSubmissions.length)} {t.submissions.of} {formatCount(totalSubmissions)} {t.submissions.records}
+              {t.submissions.showing} {formatNumber(filteredSubmissions.length, locale)} {t.submissions.of} {formatNumber(totalSubmissions, locale)} {t.submissions.records}
             </span>
           </div>
 
@@ -258,7 +241,7 @@ export function Submissions() {
                         <td className="px-4 py-3 text-zinc-600 font-mono text-[11px]">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3 h-3 text-zinc-400" />
-                            <span className="whitespace-nowrap">{formatDate(sub.created_at)}</span>
+                            <span className="whitespace-nowrap">{formatDateTime(sub.created_at, locale, 'N/A')}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3 font-semibold text-zinc-900">
@@ -303,7 +286,7 @@ export function Submissions() {
                   {t.submissions.totalDocsFiled}
                 </CardDescription>
                 <CardTitle className="text-2xl font-black tracking-tight text-zinc-900 mt-1">
-                  {formatCount(totalSubmissions)}
+                  {formatNumber(totalSubmissions, locale)}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -325,7 +308,7 @@ export function Submissions() {
               </CardHeader>
               <CardContent>
                 <Badge variant="outline" className="text-[10px] font-mono">
-                  {formatCount(topTemplateCount)} {topTemplateCount === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural}
+                  {formatNumber(topTemplateCount, locale)} {submissionWord(topTemplateCount)}
                 </Badge>
               </CardContent>
             </Card>
@@ -348,17 +331,20 @@ export function Submissions() {
             {[
               {
                 label: t.submissions.averagePerActiveDay,
-                value: analytics.average_per_active_day?.toLocaleString(localeFor(language)),
+                value:
+                  typeof analytics.average_per_active_day === 'number' && Number.isFinite(analytics.average_per_active_day)
+                    ? formatNumber(analytics.average_per_active_day, locale)
+                    : '—',
                 note: submissionWord(analytics.average_per_active_day),
               },
               {
                 label: t.submissions.busiestDay,
-                value: busiestDay ? formatDay(busiestDay.date) : '-',
-                note: busiestDay && `${busiestDay.count} ${submissionWord(busiestDay.count)}`,
+                value: busiestDay ? formatDate(busiestDay.date, locale) : '—',
+                note: busiestDay && `${formatNumber(busiestDay.count, locale)} ${submissionWord(busiestDay.count)}`,
               },
               {
                 label: t.submissions.activeDays,
-                value: analytics.active_days,
+                value: formatNumber(analytics.active_days, locale),
                 note: t.submissions.activeDaysDesc,
               },
             ].map(({ label, value, note }) => (
@@ -400,7 +386,7 @@ export function Submissions() {
                   </div>
                 ) : (
                   <div className="h-44 w-full">
-                    <VolumeTrendChart data={analytics.by_date} />
+                    <VolumeTrendChart data={analytics.by_date} locale={locale} submissionWord={submissionWord} />
                   </div>
                 )}
               </CardContent>
@@ -433,12 +419,13 @@ export function Submissions() {
                         <div className="flex justify-between text-xs font-medium">
                           <span className="truncate max-w-[220px] text-zinc-800">{item.name}</span>
                           <span className="font-mono text-zinc-500 font-semibold">
-                            {formatCount(item.count)}
+                            {formatNumber(item.count, locale)}
+                            {item.percentage !== null && ` (${formatNumber(item.percentage, locale)}%)`}
                           </span>
                         </div>
                         <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
                           <div
-                            style={{ width: `${item.pct}%` }}
+                            style={{ width: `${item.barWidth}%` }}
                             className="h-full bg-zinc-900 rounded-full transition-all duration-500"
                           />
                         </div>
@@ -472,12 +459,12 @@ export function Submissions() {
                     <div
                       key={term.word}
                       // Frequent words are bigger, from 12px up to almost 20px
-                      style={{ fontSize: 12 + (8 * (term.count - 1)) / analytics.common_terms[0].count }}
+                      style={{ fontSize: 12 + (8 * (term.count - 1)) / (analytics.common_terms[0]?.count || 1) }}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 border border-zinc-200 font-medium text-zinc-800 hover:bg-zinc-200 transition-colors"
                     >
                       <span className="capitalize">{term.word}</span>
                       <span className="font-mono text-[10px] text-zinc-500 font-bold bg-white px-1 rounded shadow-xs">
-                        {term.count}×
+                        {formatNumber(term.count, locale)}×
                       </span>
                     </div>
                   ))}
@@ -548,7 +535,15 @@ export function Submissions() {
 }
 
 // Volume Trend SVG Chart Component (Refactored to monochrome shadcn aesthetic)
-function VolumeTrendChart({ data }: { data: { date: string; count: number }[] }) {
+function VolumeTrendChart({
+  data,
+  locale,
+  submissionWord,
+}: {
+  data: { date: string; count: number }[]
+  locale?: string
+  submissionWord: (count: number) => string
+}) {
   const chartHeight = 150
   const chartWidth = 460
   const padding = { top: 10, right: 15, bottom: 25, left: 25 }
@@ -612,7 +607,7 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
           strokeWidth="1.5"
           className="cursor-pointer hover:r-5 transition-all"
         >
-          <title>{`${p.date}: ${p.count} submissions`}</title>
+          <title>{`${formatDate(p.date, locale)}: ${formatNumber(p.count, locale)} ${submissionWord(p.count)}`}</title>
         </circle>
       ))}
 
@@ -625,11 +620,7 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
           idx === Math.floor(points.length / 2)
         if (!showLabel) return null
 
-        let dateLabel = p.date
-        try {
-          const parts = p.date.split('-')
-          if (parts.length === 3) dateLabel = `${parts[1]}/${parts[2]}`
-        } catch { }
+        const dateLabel = formatShortDate(p.date, locale)
 
         return (
           <text

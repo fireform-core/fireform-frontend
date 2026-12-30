@@ -21,7 +21,8 @@ export const translations: Record<SupportedLanguage, Translations> = {
 export function useTranslation() {
   const language = useStore(state => state.language)
   const t = translations[language] || en
-  return { t, language }
+  const locale = localeFor(language)
+  return { t, language, locale }
 }
 
 export function getTranslation(language: SupportedLanguage): Translations {
@@ -39,8 +40,9 @@ const LOCALES: Record<SupportedLanguage, string | undefined> = {
   'pt-BR': 'pt-BR',
 }
 
-export function localeFor(language: SupportedLanguage): string | undefined {
-  return LOCALES[language]
+export function localeFor(language: SupportedLanguage, override?: string): string | undefined {
+  const candidate = override?.trim()
+  return candidate || LOCALES[language]
 }
 
 export type { Translations }
