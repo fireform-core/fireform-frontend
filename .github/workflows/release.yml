@@ -16,6 +16,9 @@ jobs:
           - os: ubuntu-latest
             asset_name: api-backend-linux
             target_bin: bin/api-backend
+          - os: ubuntu-24.04-arm
+            asset_name: api-backend-linux-arm64
+            target_bin: bin/api-backend
           - os: windows-latest
             asset_name: api-backend-windows.exe
             target_bin: bin/api-backend.exe
@@ -61,9 +64,11 @@ jobs:
           set -euo pipefail
           mkdir -p bin
           LLAMA_TAG="b13467"
-          echo "Fetching llama.cpp $LLAMA_TAG for ${{ runner.os }}..."
+          echo "Fetching llama.cpp $LLAMA_TAG for ${{ runner.os }} ${{ runner.arch }}..."
           if [ "${{ runner.os }}" = "macOS" ]; then
             PATTERN="*bin-macos-arm64*.tar.gz"
+          elif [ "${{ runner.os }}" = "Linux" ] && [ "${{ runner.arch }}" = "ARM64" ]; then
+            PATTERN="*bin-ubuntu-arm64*.tar.gz"
           elif [ "${{ runner.os }}" = "Linux" ]; then
             PATTERN="*bin-ubuntu-x64*.tar.gz"
           else
@@ -92,6 +97,14 @@ jobs:
             test -x bin/llama-server
           fi
           ls -la bin/
+
+      # Stop here if the backend file is missing.
+      - name: Check the bundled Linux binaries
+        if: runner.os == 'Linux'
+        run: |
+          file bin/api-backend bin/llama-server
+          test -x bin/api-backend
+          bin/llama-server --version
 
       - name: Build renderer and main bundles
         run: npm run build
