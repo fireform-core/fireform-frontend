@@ -12,6 +12,15 @@ import {
 import { isUsable, reconcileChoice } from '../lib/llmModels'
 import { createEmptyFieldRow } from '../lib/utils'
 import {
+  canStartFillJob,
+  completeFillJob,
+  createFillJob,
+  failFillJob,
+  shouldApplyFillResult,
+  type FillJob,
+} from './fillJob'
+import { saveLastOutputPath } from '../lib/storage'
+import {
   loadTemplates,
   saveTemplates,
   loadLastOutputPath,
@@ -33,6 +42,8 @@ export interface ModelDownloadState {
   progress: ModelProgress | null
   error: string
 }
+
+export type { FillJob } from './fillJob'
 
 export interface AppNotification {
   text: string
@@ -105,6 +116,7 @@ interface AppStore {
   modelDownloadController: AbortController | null
   notification: AppNotification | null
   activeReport: ActiveReport | null
+  fillJob: FillJob | null
   language: SupportedLanguage
   setLanguage: (language: SupportedLanguage) => void
 
@@ -130,6 +142,11 @@ interface AppStore {
   notify: (notification: AppNotification) => void
   clearNotification: () => void
   setActiveReport: (report: ActiveReport | null) => void
+  startFillJob: (templateId: number, templateName: string, narrativeText: string) => number | null
+  completeFillJob: (id: number, outputPath: string) => void
+  failFillJob: (id: number, error: string) => void
+  dismissFillIndicator: () => void
+  clearFillResult: () => void
 }
 
 export {
@@ -156,6 +173,7 @@ export const useStore = create<AppStore>((set, get) => ({
   modelDownloadController: null,
   notification: null,
   activeReport: null,
+  fillJob: null,
   language: loadLanguage(),
   setLanguage: (language: SupportedLanguage) => {
     saveLanguage(language)
@@ -512,4 +530,40 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   clearNotification: () => set({ notification: null }),
   setActiveReport: (activeReport) => set({ activeReport }),
+  startFillJob: (templateId, templateName, narrativeText) => {
+    const current = get().fillJob
+    if (!canStartFillJob(current)) return null
+    const id = (current?.id ?? 0) + 1
+    set({ fillJob: createFillJob(id, templateId, templateName, narrativeText, Date.now()) })
+    return id
+  },
+  completeFillJob: (id, outputPath) => {
+    const job = completeFillJob(get().fillJob, id, outputPath, Date.now())
+    if (!job) return
+    // Only apply to Studio when its own template is still active. Otherwise
+    // keep the result on the job; reopening that template shows it again.
+    if (shouldApplyFillResult(job, get().activeTemplateId)) {
+      saveLastOutputPath(outputPath)
+      set(state => ({
+        fillJob: job,
+        previewPath: outputPath,
+        studioDraft: { ...state.studioDraft, uploadedPdfPath: outputPath },
+        // Edited while filling means the narrative is dirty again.
+        narrativeDirty: state.narrativeText.trim() !== job.narrativeText.trim(),
+      }))
+    } else {
+      set({ fillJob: job })
+    }
+  },
+  failFillJob: (id, error) => {
+    const job = failFillJob(get().fillJob, id, error, Date.now())
+    if (job) set({ fillJob: job })
+  },
+  dismissFillIndicator: () =>
+    set(state => ({
+      fillJob: state.fillJob ? { ...state.fillJob, indicatorDismissed: true } : null,
+    })),
+  // A new upload or fillable PDF replaces the old result; a running job stays.
+  clearFillResult: () =>
+    set(state => ({ fillJob: state.fillJob?.status === 'running' ? state.fillJob : null })),
 }))

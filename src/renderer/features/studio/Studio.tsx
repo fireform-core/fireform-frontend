@@ -13,7 +13,6 @@ import {
   fetchTemplates,
   fillTemplate,
 } from '../../lib/api'
-import { saveLastOutputPath } from '../../lib/storage'
 import { WeatherModal } from '../weather-forecast/WeatherForecast'
 import { ZipcodeModal } from '../zipcode-resolver/ZipcodeResolver'
 import { DEFAULT_TEMPLATE_DIRECTORY, MAX_TEMPLATE_PDF_BYTES } from '../../lib/constants'
@@ -28,7 +27,6 @@ export function Studio() {
     setActiveTemplateId,
     selectedFieldId,
     setSelectedFieldId,
-    setPreviewPath,
     narrativeText,
     setNarrativeText,
   } = useStore(s => ({
@@ -39,7 +37,6 @@ export function Studio() {
     setActiveTemplateId: s.setActiveTemplateId,
     selectedFieldId: s.selectedFieldId,
     setSelectedFieldId: s.setSelectedFieldId,
-    setPreviewPath: s.setPreviewPath,
     narrativeText: s.narrativeText,
     setNarrativeText: s.setNarrativeText,
   }))
@@ -71,15 +68,26 @@ export function Studio() {
   // Modals & Loaders
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
-  const [isFilling, setIsFilling] = useState(false)
-  const [lastFillTime, setLastFillTime] = useState<number>(0)
-  // The actual filled output path from the last successful fill — the only
-  // path the viewer treats as "filled". (uploadedPdfPath is overloaded:
-  // template path, upload path and fill output all flow through it.)
-  const [filledOutputPath, setFilledOutputPath] = useState<string | null>(null)
+  // Fill state lives in the global store so it survives tab switches and
+  // keeps running in the background (see the app-level indicator in App).
+  const fillJob = useStore(s => s.fillJob)
+  const startFillJob = useStore(s => s.startFillJob)
+  const completeFillJob = useStore(s => s.completeFillJob)
+  const failFillJob = useStore(s => s.failFillJob)
+  const dismissFillIndicator = useStore(s => s.dismissFillIndicator)
+  const clearFillResult = useStore(s => s.clearFillResult)
+  const isFilling = fillJob?.status === 'running'
+  const lastFillTime = fillJob?.status === 'success' ? fillJob.completedAt ?? 0 : 0
+  // Only this template's own result counts as filled here; a late completion
+  // for another template stays on the job until that template is reopened.
+  const filledOutputPath =
+    fillJob?.status === 'success' && fillJob.templateId === activeTemplateId
+      ? fillJob.outputPath
+      : null
   const [isWeatherOpen, setIsWeatherOpen] = useState(false)
   const [isZipcodeOpen, setIsZipcodeOpen] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null)
+  const [dismissedFillBannerId, setDismissedFillBannerId] = useState<number | null>(null)
 
   const { fieldRows, seedFromApiFields, resetRows, ...rowEdits } = useFieldRows([draft.fieldRows, setStudioFieldRows])
   // Studio's flat {label: type} dict is lossy (it drops the extracted schema/tables and merges
@@ -169,8 +177,6 @@ export function Studio() {
       setTemplateDescription(activeTemplate.description || '')
 
       setUploadedPdfPath(activeTemplate.pdf_path)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFilledOutputPath(null)
 
       // Seed fields from active template
       const fieldsObj = activeTemplate.fields || {}
@@ -194,7 +200,6 @@ export function Studio() {
       setTemplateNameAutomatically('')
       setTemplateDescription('')
       setUploadedPdfPath(null)
-      setFilledOutputPath(null)
       resetRows()
       setSelectedFieldId(null)
       setSelectedFile(null)
@@ -226,7 +231,7 @@ export function Studio() {
       const res: any = await uploadTemplatePdf(file, DEFAULT_TEMPLATE_DIRECTORY)
       const path = typeof res?.pdf_path === 'string' ? res.pdf_path : ''
       setUploadedPdfPath(path)
-      setFilledOutputPath(null)
+      clearFillResult()
       setDraft({ pdfChanged: true })
       // Seed the field list from the fillable fields the backend extracted
       const fields = Array.isArray(res?.fields) ? res.fields : []
@@ -270,7 +275,7 @@ export function Studio() {
       const res: any = await makeFillable(path)
       const count = typeof res?.field_count === 'number' ? res.field_count : null
       setUploadedPdfPath(typeof res?.pdf_path === 'string' && res.pdf_path ? res.pdf_path : path)
-      setFilledOutputPath(null)
+      clearFillResult()
       // If the user manually edited fields, confirm before discarding them
       if (draft.fieldsEdited) {
         const ok = window.confirm(
@@ -418,8 +423,12 @@ export function Studio() {
       return
     }
 
-    setIsFilling(true)
-    setStatusMessage({ text: 'Running LLM pipeline to fill document...', type: 'info' })
+    const jobId = startFillJob(tplId, activeTemplate?.name || 'Template', narrativeText.trim())
+    if (jobId === null) {
+      setStatusMessage({ text: 'A fill is already running in the background.', type: 'info' })
+      return
+    }
+    setStatusMessage(null)
     try {
       const res: any = await fillTemplate({
         template_id: tplId,
@@ -432,39 +441,43 @@ export function Studio() {
 
       const outPath = typeof res?.output_pdf_path === 'string' ? res.output_pdf_path : ''
       if (outPath) {
-        setPreviewPath(outPath)
-        setUploadedPdfPath(outPath)
-        setFilledOutputPath(outPath)
-        saveLastOutputPath(outPath)
-        setLastFillTime(Date.now())
-        useStore.getState().markNarrativeFilled()
-        setStatusMessage({ text: 'Document filled and PDF created!', type: 'success' })
+        completeFillJob(jobId, outPath)
+      } else {
+        failFillJob(jobId, 'The backend did not return a filled PDF.')
       }
     } catch (err: any) {
-      setStatusMessage({ text: `Fill failed: ${err.message}`, type: 'error' })
-    } finally {
-      setIsFilling(false)
+      failFillJob(jobId, err.message)
     }
   }
+
+  const fillStatusMessage =
+    fillJob && fillJob.id !== dismissedFillBannerId && fillJob.templateId === activeTemplateId
+      ? fillJob.status === 'running'
+        ? { text: 'Running LLM pipeline to fill document...', type: 'info' as const }
+        : fillJob.status === 'success'
+          ? { text: 'Document filled and PDF created!', type: 'success' as const }
+          : { text: `Fill failed: ${fillJob.error}`, type: 'error' as const }
+      : null
+  const bannerMessage = statusMessage ?? fillStatusMessage
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-zinc-100">
       {/* Status banner if active */}
-      {statusMessage && (
+      {bannerMessage && (
         <div
-          key={`${statusMessage.type}-${statusMessage.text}`}
-          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${statusMessage.type === 'error'
+          key={`${bannerMessage.type}-${bannerMessage.text}`}
+          className={`status px-4 py-1.5 text-xs font-medium flex items-center justify-between transition-all ${bannerMessage.type === 'error'
             ? 'bg-red-600 text-white'
-            : statusMessage.type === 'success'
+            : bannerMessage.type === 'success'
               ? 'bg-emerald-600 text-white'
               : 'bg-zinc-900 text-white'
             }`}
           aria-live="polite"
         >
-          <span>{statusMessage.text}</span>
+          <span>{bannerMessage.text}</span>
           <button
             type="button"
-            onClick={() => setStatusMessage(null)}
+            onClick={() => { setStatusMessage(null); setDismissedFillBannerId(fillJob?.id ?? null); dismissFillIndicator() }}
             className="text-xs hover:opacity-80 px-1"
           >
             ×
@@ -478,7 +491,7 @@ export function Studio() {
         <DocumentViewer
           template={activeTemplate}
           fields={fieldRows}
-          pdfPath={uploadedPdfPath || activeTemplate?.pdf_path}
+          pdfPath={filledOutputPath || uploadedPdfPath || activeTemplate?.pdf_path}
           onFileSelect={handleFileSelect}
           isFilling={isFilling}
           lastFillTime={lastFillTime}
