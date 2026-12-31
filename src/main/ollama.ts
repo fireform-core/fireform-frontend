@@ -38,7 +38,7 @@ export function findLocalOllamaExecutable(): string | null {
     const candidate2 = 'C:\\Program Files\\Ollama\\ollama.exe'
     if (existsSync(candidate2)) return candidate2
     try {
-      const out = execSync('where ollama', { stdio: 'pipe' }).toString().trim().split('\r\n')[0]
+      const out = execSync('where ollama', { stdio: 'pipe', windowsHide: true }).toString().trim().split('\r\n')[0]
       if (out && existsSync(out)) return out
     } catch {
       // not in PATH
@@ -77,7 +77,7 @@ export async function startLocalOllama(): Promise<boolean> {
   if (!exe) return false
 
   console.log(`Starting local Ollama service: ${exe} serve`)
-  const child = spawn(exe, ['serve'], { stdio: 'ignore' })
+  const child = spawn(exe, ['serve'], { stdio: 'ignore', windowsHide: true })
   child.on('error', err => console.error('Failed to start Ollama.', err))
   child.on('exit', () => {
     if (ownedOllama === child) ownedOllama = null
@@ -93,7 +93,7 @@ export function stopOwnedOllama(): void {
   if (!child || !child.pid || child.exitCode !== null) return
   if (process.platform === 'win32') {
     try {
-      spawn('taskkill', ['/pid', child.pid.toString(), '/T', '/F'])
+      spawn('taskkill', ['/pid', child.pid.toString(), '/T', '/F'], { windowsHide: true })
     } catch {
       child.kill()
     }
