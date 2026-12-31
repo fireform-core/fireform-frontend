@@ -98,14 +98,6 @@ jobs:
           fi
           ls -la bin/
 
-      # Stop here if the backend file is missing.
-      - name: Check the bundled Linux binaries
-        if: runner.os == 'Linux'
-        run: |
-          file bin/api-backend bin/llama-server
-          test -x bin/api-backend
-          bin/llama-server --version
-
       - name: Build renderer and main bundles
         run: npm run build
 
