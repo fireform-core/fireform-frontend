@@ -21,9 +21,9 @@ const STEPS: Step[] = [
   },
 ]
 
-// The bundled backend unpacks itself on launch and takes 20-30 s to answer on a normal start,
-// so only call it slow well past that.
-const SLOW_AFTER_MS = 60000
+// Loading the model can take up to 45 s, and after that the bundled backend needs 20-30 s to answer.
+// So only call it slow well past that.
+const SLOW_AFTER_MS = 120000
 
 export function LoadingScreen() {
   const [elapsed, setElapsed] = useState(0)
@@ -48,7 +48,7 @@ export function LoadingScreen() {
       {/* Title */}
       <div className="text-center">
         <h1 className="text-base font-bold text-zinc-900">Setting up FireForm</h1>
-        <p className="text-xs text-zinc-500 mt-1">Starting local services. This can take up to half a minute.</p>
+        <p className="text-xs text-zinc-500 mt-1">Starting local services. This can take a minute or two.</p>
       </div>
 
       {/* Steps */}
