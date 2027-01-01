@@ -24,6 +24,7 @@ import {
   type SystemHealthProbeResult,
 } from '../../lib/api'
 import { API_BASE_URL } from '../../lib/constants'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import { cn } from '../../lib/utils'
 
 type DiagnosticState = 'connected' | 'degraded' | 'unreachable' | 'disabled' | 'checking'
@@ -125,6 +126,8 @@ function normalizeCustomTarget(input: string): { url: string; port: string } | n
 }
 
 export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
+  const { language } = useTranslation()
+  const locale = localeFor(language)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [running, setRunning] = useState(true)
   const [rows, setRows] = useState<ServiceRow[]>([])
@@ -380,20 +383,20 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
       if (cancelled) return
       setHealthResult(result.health)
       setRows(result.rows)
-      setLastChecked(new Date().toLocaleTimeString())
+      setLastChecked(new Date().toLocaleTimeString(locale))
       setRunning(false)
     })
     return () => {
       cancelled = true
     }
-  }, [collectDiagnostics])
+  }, [collectDiagnostics, locale])
 
   const handleRefresh = async () => {
     setRunning(true)
     const result = await collectDiagnostics()
     setHealthResult(result.health)
     setRows(result.rows)
-    setLastChecked(new Date().toLocaleTimeString())
+    setLastChecked(new Date().toLocaleTimeString(locale))
     setRunning(false)
   }
 

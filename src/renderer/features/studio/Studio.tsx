@@ -11,7 +11,6 @@ import {
   updateTemplate,
   makeFillable,
   fetchTemplates,
-
   fillTemplate,
 } from '../../lib/api'
 import { saveLastOutputPath } from '../../lib/storage'
@@ -108,6 +107,7 @@ export function Studio() {
   const {
     sttState,
     sttStatus,
+    sttError,
     start: startRecordingRaw,
     stop: stopRecording,
   } = useSpeechRecording(
@@ -122,6 +122,7 @@ export function Studio() {
       }
     },
     {
+      language,
       onInterim: interim => {
         if (interim) {
           const clean = interim.replace(/\s+/g, ' ').trim()
@@ -134,6 +135,7 @@ export function Studio() {
 
   const startRecording = () => {
     baseNarrativeRef.current = narrativeText.trim()
+    setStatusMessage(prev => (prev?.type === 'error' ? null : prev))
     void startRecordingRaw()
   }
 
@@ -142,10 +144,10 @@ export function Studio() {
     if (!sttStatus || sttStatus === 'Transcription added.') return
     // In-progress states are shown on the dictation button itself
     if (/^(Recording|Paused|Finishing capture|Whisper offline)/.test(sttStatus)) return
-    const isError = /denied|failed|not available|no speech|nothing recorded/i.test(sttStatus)
+    const isError = Boolean(sttError)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStatusMessage({ text: `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
-  }, [sttStatus])
+    setStatusMessage({ text: sttError ? sttStatus : `Voice: ${sttStatus}`, type: isError ? 'error' : 'info' })
+  }, [sttStatus, sttError])
 
 
 

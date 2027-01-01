@@ -50,6 +50,7 @@ export function FillForm() {
   const {
     sttState,
     sttStatus,
+    sttError,
     start,
     togglePause,
     stop,
@@ -64,6 +65,7 @@ export function FillForm() {
       baseTextRef.current = normalized
     },
     {
+      language,
       onInterim: interim => {
         if (!interim) return
         const clean = interim.replace(/\s+/g, ' ').trim()
@@ -190,7 +192,11 @@ export function FillForm() {
           >
             Stop &amp; Transcribe
           </button>
-          <span className="stt-status" aria-live="polite">
+          <span
+            className={`stt-status${sttError ? ' error' : ''}`}
+            role={sttError ? 'alert' : undefined}
+            aria-live="polite"
+          >
             {sttStatus}
           </span>
         </div>

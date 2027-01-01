@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Activity, CheckCircle2, Cpu, Globe, Loader2, Plus, RefreshCw, Save, Scale, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react'
 import { LegalModal } from './LegalSection'
+import { LogsPanel } from './LogsPanel'
 import { ServiceStatusModal } from './ServiceStatusModal'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
@@ -19,7 +20,7 @@ import {
 import { cn } from '../../lib/utils'
 import { useStore } from '../../store'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../lib/storage'
-import { useTranslation } from '../../lib/i18n'
+import { localeFor, useTranslation } from '../../lib/i18n'
 import { ProviderConfigModal } from './ProviderConfigModal'
 
 function SettingRow({
@@ -53,7 +54,7 @@ function SettingRow({
         </div>
         <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">{description}</p>
       </div>
-      <div className="w-full max-w-sm flex-shrink-0">{children}</div>
+      <div className="w-full sm:w-auto sm:max-w-lg sm:flex-shrink-0">{children}</div>
     </div>
   )
 }
@@ -88,6 +89,10 @@ export function Settings() {
     en: t.settings.languageEnglish,
     es: t.settings.languageSpanish,
     ca: t.settings.languageCatalan,
+    hi: t.settings.languageHindi,
+    'zh-Hans': t.settings.languageChinese,
+    fr: t.settings.languageFrench,
+    'pt-BR': t.settings.languagePortuguese,
   }
   const refreshLLMModels = useStore(state => state.refreshLLMModels)
   const [providersOpen, setProvidersOpen] = useState(false)
@@ -550,7 +555,7 @@ export function Settings() {
                 </div>
                 <p className="text-emerald-800/80">
                   Issuer: {certStatus.issuer_cn || 'Unknown'} · Valid until:{' '}
-                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString() : '—'}
+                  {certStatus.valid_until ? new Date(certStatus.valid_until).toLocaleDateString(localeFor(language)) : '—'}
                 </p>
                 {certStatus.filename && (
                   <p className="font-mono text-[11px] text-emerald-700/80">{certStatus.filename}</p>
@@ -630,6 +635,7 @@ export function Settings() {
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={language === code}
                     onClick={() => setLanguage(code)}
                     className={cn(
                       'px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer',
@@ -686,6 +692,7 @@ export function Settings() {
                 </Button>
               </div>
             </SettingRow>
+            {window.fireformDesktop && <LogsPanel bridge={window.fireformDesktop} />}
           </div>
         </div>
 

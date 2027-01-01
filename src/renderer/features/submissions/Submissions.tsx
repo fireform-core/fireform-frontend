@@ -25,6 +25,8 @@ import { cn } from '../../lib/utils'
 
 export function Submissions() {
   const { t, language } = useTranslation()
+  const locale = localeFor(language)
+  const formatCount = (value: number) => (locale ? value.toLocaleString(locale) : String(value))
   const { setActiveTab, setPreviewPath } = useStore(s => ({
     setActiveTab: s.setActiveTab,
     setPreviewPath: s.setPreviewPath,
@@ -125,6 +127,17 @@ export function Submissions() {
     )
   }, [submissions, searchQuery])
 
+  const templateDistribution = useMemo(() => {
+    const templates = analytics?.by_template ?? []
+    const maxVal = Math.max(1, ...templates.map(item => Number(item.count) || 0))
+    return templates.map((tItem, index) => {
+      const count = Number(tItem.count) || 0
+      const pct = Math.max(0, Math.min(100, Math.round((count / maxVal) * 100)))
+      const key = `${tItem.template_name}-${index}`
+      return { key, name: tItem.template_name, count, pct }
+    })
+  }, [analytics?.by_template])
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-16 text-center">
@@ -175,7 +188,7 @@ export function Submissions() {
               )}
             >
               <FileText className="w-3.5 h-3.5" />
-              {t.submissions.generatedPdfs} ({totalSubmissions})
+              {t.submissions.generatedPdfs} ({formatCount(totalSubmissions)})
             </button>
             <button
               type="button"
@@ -213,7 +226,7 @@ export function Submissions() {
               />
             </div>
             <span className="text-xs font-mono text-zinc-400">
-              {t.submissions.showing} {filteredSubmissions.length} {t.submissions.of} {totalSubmissions} {t.submissions.records}
+              {t.submissions.showing} {formatCount(filteredSubmissions.length)} {t.submissions.of} {formatCount(totalSubmissions)} {t.submissions.records}
             </span>
           </div>
 
@@ -290,7 +303,7 @@ export function Submissions() {
                   {t.submissions.totalDocsFiled}
                 </CardDescription>
                 <CardTitle className="text-2xl font-black tracking-tight text-zinc-900 mt-1">
-                  {totalSubmissions}
+                  {formatCount(totalSubmissions)}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -312,7 +325,7 @@ export function Submissions() {
               </CardHeader>
               <CardContent>
                 <Badge variant="outline" className="text-[10px] font-mono">
-                  {topTemplateCount} {submissionWord(topTemplateCount)}
+                  {formatCount(topTemplateCount)} {topTemplateCount === 1 ? t.submissions.submissionSingular : t.submissions.submissionsPlural}
                 </Badge>
               </CardContent>
             </Card>
@@ -409,23 +422,23 @@ export function Submissions() {
                 </div>
               </CardHeader>
               <CardContent>
-                {analytics.by_template.length === 0 ? (
+                {templateDistribution.length === 0 ? (
                   <div className="h-44 flex items-center justify-center text-xs text-zinc-400">
                     {t.submissions.noTemplatesFilled}
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    {analytics.by_template.map(tItem => (
-                      <div key={tItem.template_name} className="space-y-1">
+                    {templateDistribution.map(item => (
+                      <div key={item.key} className="space-y-1">
                         <div className="flex justify-between text-xs font-medium">
-                          <span className="truncate max-w-[220px] text-zinc-800">{tItem.template_name}</span>
+                          <span className="truncate max-w-[220px] text-zinc-800">{item.name}</span>
                           <span className="font-mono text-zinc-500 font-semibold">
-                            {tItem.count} ({tItem.percentage?.toLocaleString(localeFor(language))}%)
+                            {formatCount(item.count)}
                           </span>
                         </div>
                         <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
                           <div
-                            style={{ width: `${tItem.percentage}%` }}
+                            style={{ width: `${item.pct}%` }}
                             className="h-full bg-zinc-900 rounded-full transition-all duration-500"
                           />
                         </div>
@@ -552,9 +565,8 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
   const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
   const areaPath =
     points.length > 0
-      ? `${linePath} L ${points[points.length - 1].x} ${padding.top + graphHeight} L ${points[0].x} ${
-          padding.top + graphHeight
-        } Z`
+      ? `${linePath} L ${points[points.length - 1].x} ${padding.top + graphHeight} L ${points[0].x} ${padding.top + graphHeight
+      } Z`
       : ''
 
   return (
@@ -617,7 +629,7 @@ function VolumeTrendChart({ data }: { data: { date: string; count: number }[] })
         try {
           const parts = p.date.split('-')
           if (parts.length === 3) dateLabel = `${parts[1]}/${parts[2]}`
-        } catch {}
+        } catch { }
 
         return (
           <text

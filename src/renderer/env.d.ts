@@ -49,7 +49,15 @@ export interface DesktopLlamaCatalog {
   downloadable: DesktopCatalogEntry[]
 }
 
-interface FireFormDesktopBridge {
+export type DesktopLogId = 'app' | 'backend' | 'llm'
+
+export interface DesktopLogResult {
+  ok: boolean
+  text?: string
+  error?: string
+}
+
+export interface FireFormDesktopBridge {
   getSetupStatus: () => Promise<DesktopSetupStatus>
   listLlamaModels: () => Promise<DesktopLlamaCatalog>
   downloadDefaultModel: () => Promise<DesktopActionResult>
@@ -58,6 +66,8 @@ interface FireFormDesktopBridge {
   deleteGgufModel: (modelId: string) => Promise<DesktopActionResult>
   switchLlamaModel: (modelId: string) => Promise<DesktopActionResult>
   importGgufModel: () => Promise<DesktopActionResult>
+  readLog: (id: DesktopLogId) => Promise<DesktopLogResult>
+  exportLogs: () => Promise<DesktopActionResult>
   onModelProgress: (callback: (progress: DesktopDownloadProgress) => void) => () => void
 }
 

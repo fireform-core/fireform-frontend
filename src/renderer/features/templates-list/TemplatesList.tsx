@@ -365,7 +365,7 @@ export function TemplatesList() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-y-1.5 border-t border-zinc-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-100 pt-3">
                     <Button
                       variant="ghost"
                       size="xs"
