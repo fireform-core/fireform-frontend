@@ -51,7 +51,7 @@ export function useSpeechRecording(
   const [sttError, setSttError] = useState<string | null>(null)
   const [interimTranscript, setInterimTranscript] = useState('')
   const sessionIdRef = useRef(0)
-  const sessionLanguageRef = useRef<string | undefined>(undefined)
+  const sessionLanguageRef = useRef<SupportedLanguage | 'auto' | undefined>(undefined)
   const isMountedRef = useRef(true)
   const onInterimRef = useRef(options?.onInterim)
   useEffect(() => {
