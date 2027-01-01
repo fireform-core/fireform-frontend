@@ -60,6 +60,8 @@ export interface ActiveLlamaServer {
   modelPath: string
 }
 
+const DOWNLOAD_STALL_MS = 30000
+
 let ownedLlamaProcess: ChildProcess | null = null
 let activeServer: ActiveLlamaServer | null = null
 let activeDownloadController: AbortController | null = null
@@ -361,6 +363,10 @@ function downloadWithRedirects(
         reject(err)
       })
     })
+    // When the connection drops silently, no error comes, so stop if nothing arrives for a while.
+    req.setTimeout(DOWNLOAD_STALL_MS, () =>
+      req.destroy(new Error('The download stopped. Check your internet connection and try again.'))
+    )
     req.on('error', reject)
   })
 }
