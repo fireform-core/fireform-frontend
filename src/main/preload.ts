@@ -51,6 +51,14 @@ export interface DesktopLlamaCatalog {
   downloadable: DesktopCatalogEntry[]
 }
 
+export type DesktopLogId = 'app' | 'backend' | 'llm'
+
+export interface DesktopLogResult {
+  ok: boolean
+  text?: string
+  error?: string
+}
+
 contextBridge.exposeInMainWorld('fireformDesktop', {
   getSetupStatus: (): Promise<DesktopSetupStatus> =>
     ipcRenderer.invoke('desktop:get-setup-status'),
@@ -68,6 +76,10 @@ contextBridge.exposeInMainWorld('fireformDesktop', {
     ipcRenderer.invoke('desktop:switch-llama-model', modelId),
   importGgufModel: (): Promise<DesktopActionResult> =>
     ipcRenderer.invoke('desktop:import-gguf-model'),
+  readLog: (id: DesktopLogId): Promise<DesktopLogResult> =>
+    ipcRenderer.invoke('desktop:read-log', id),
+  exportLogs: (): Promise<DesktopActionResult> =>
+    ipcRenderer.invoke('desktop:export-logs'),
   onModelProgress: (callback: (progress: DesktopDownloadProgress) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: DesktopDownloadProgress) => {
       callback(payload)

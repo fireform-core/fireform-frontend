@@ -20,7 +20,7 @@ import {
   type ActiveLlamaServer,
   type LlamaDownloadProgress,
 } from './llamaCpp'
-import { captureAppLog, getLogDir, openLogFile } from './logs'
+import { captureAppLog, exportLogs, getLogDir, openLogFile, readRecentLog } from './logs'
 
 app.setName('FireForm')
 
@@ -295,6 +295,31 @@ function registerDesktopIpcHandlers(): void {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to import model.'
       return { ok: false, error: message }
+    }
+  })
+
+  ipcMain.handle('desktop:read-log', async (_event, id: string) => {
+    try {
+      return { ok: true, text: await readRecentLog(id) }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to read log.' }
+    }
+  })
+
+  ipcMain.handle('desktop:export-logs', async () => {
+    try {
+      const options = {
+        defaultPath: join(app.getPath('downloads'), 'fireform-logs.zip'),
+        filters: [{ name: 'ZIP', extensions: ['zip'] }],
+      }
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { ok: false, error: 'cancelled' }
+      await exportLogs(result.filePath)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to export logs.' }
     }
   })
 }

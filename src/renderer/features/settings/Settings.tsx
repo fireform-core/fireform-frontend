@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Activity, CheckCircle2, Cpu, Globe, Loader2, Plus, RefreshCw, Save, Scale, ShieldCheck, Sparkles, Trash2, User } from 'lucide-react'
 import { LegalModal } from './LegalSection'
+import { LogsPanel } from './LogsPanel'
 import { ServiceStatusModal } from './ServiceStatusModal'
 import { ModelSelector } from '../../components/ModelSelector'
 import { Button } from '../../components/ui/button'
@@ -691,6 +692,7 @@ export function Settings() {
                 </Button>
               </div>
             </SettingRow>
+            {window.fireformDesktop && <LogsPanel bridge={window.fireformDesktop} />}
           </div>
         </div>
 
