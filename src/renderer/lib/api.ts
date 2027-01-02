@@ -1,4 +1,5 @@
 import { API_BASE_URL, DEFAULT_TEMPLATE_DIRECTORY } from './constants'
+import type { SupportedLanguage } from './storage'
 import type { Template } from '../types'
 
 async function parseJsonResponse(response: Response): Promise<unknown> {
@@ -623,7 +624,7 @@ export async function fillTemplate(payload: {
   provider?: string
   model?: string
   include_profile_context?: boolean
-  language?: string
+  language?: SupportedLanguage
 }): Promise<Record<string, unknown>> {
   const response = await fetch(`${API_BASE_URL}/forms/fill`, {
     method: 'POST',
@@ -635,7 +636,7 @@ export async function fillTemplate(payload: {
   return body as Record<string, unknown>
 }
 
-export function getTranscribeWsUrl(options?: { language?: string; translate?: boolean }): string {
+export function getTranscribeWsUrl(options?: { language?: SupportedLanguage | 'auto'; translate?: boolean }): string {
   const wsBase = API_BASE_URL.replace(/^http/, 'ws')
   const params = new URLSearchParams()
   if (options?.language) params.set('language', options.language)
@@ -646,7 +647,7 @@ export function getTranscribeWsUrl(options?: { language?: string; translate?: bo
 
 export async function transcribeAudio(
   blob: Blob,
-  options?: { language?: string }
+  options?: { language?: SupportedLanguage | 'auto' }
 ): Promise<string> {
   const ext = (blob.type || '').split('/')[1]?.split(';')[0]?.trim() || 'webm'
   const formData = new FormData()
