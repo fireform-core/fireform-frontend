@@ -19,7 +19,7 @@ import {
   type ActiveLlamaServer,
   type LlamaDownloadProgress,
 } from './llamaCpp'
-import { captureAppLog, getLogDir, openLogFile } from './logs'
+import { captureAppLog, exportLogs, getLogDir, openLogFile, readRecentLog } from './logs'
 
 app.setName('FireForm')
 
@@ -57,7 +57,7 @@ function stopBackendProcess(): Promise<void> {
 
     if (process.platform === 'win32' && proc.pid) {
       try {
-        spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'])
+        spawn('taskkill', ['/pid', proc.pid.toString(), '/T', '/F'], { windowsHide: true })
       } catch {
         proc.kill()
       }
@@ -103,6 +103,7 @@ function startBackend(llamaServer: ActiveLlamaServer | null = getActiveLlamaServ
     const logFd = openLogFile('backend.log')
     backendProcess = spawn(backendPath, [], {
       env,
+      windowsHide: true,
       stdio: logFd === null ? 'ignore' : ['ignore', logFd, logFd],
     })
     backendProcess.on('error', err => {
@@ -295,6 +296,31 @@ function registerDesktopIpcHandlers(): void {
       return { ok: false, error: message }
     }
   })
+
+  ipcMain.handle('desktop:read-log', async (_event, id: string) => {
+    try {
+      return { ok: true, text: await readRecentLog(id) }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to read log.' }
+    }
+  })
+
+  ipcMain.handle('desktop:export-logs', async () => {
+    try {
+      const options = {
+        defaultPath: join(app.getPath('downloads'), 'fireform-logs.zip'),
+        filters: [{ name: 'ZIP', extensions: ['zip'] }],
+      }
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { ok: false, error: 'cancelled' }
+      await exportLogs(result.filePath)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to export logs.' }
+    }
+  })
 }
 
 function createWindow(): void {
@@ -419,7 +445,7 @@ app.on('will-quit', () => {
   if (backendProcess && backendProcess.pid) {
     if (process.platform === 'win32') {
       try {
-        spawn('taskkill', ['/pid', backendProcess.pid.toString(), '/T', '/F'])
+        spawn('taskkill', ['/pid', backendProcess.pid.toString(), '/T', '/F'], { windowsHide: true })
       } catch {
         backendProcess.kill()
       }
