@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -29,6 +29,8 @@ interface StudioSidebarProps {
   onUpdateField: (id: string, updates: Partial<FieldRow>) => void
   selectedFieldId: string | null
   onSelectField: (id: string) => void
+  mappedFieldNames?: Set<string>
+  mappingAvailable?: boolean
   onMakeFillable: () => void
   isMakeFillableLoading: boolean
   onRegisterTemplate: () => void
@@ -50,6 +52,8 @@ export function StudioSidebar({
   onUpdateField,
   selectedFieldId,
   onSelectField,
+  mappedFieldNames,
+  mappingAvailable = false,
   onMakeFillable,
   isMakeFillableLoading,
   onRegisterTemplate,
@@ -63,6 +67,7 @@ export function StudioSidebar({
     properties: true,
   })
   const [filterQuery, setFilterQuery] = useState('')
+  const fieldListRef = useRef<HTMLDivElement>(null)
   const toggleSection = (section: keyof typeof openSections) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }))
   }
@@ -80,6 +85,25 @@ export function StudioSidebar({
   const selectedField = fieldRows.find(
     f => f.id === selectedFieldId
   ) ?? null
+
+  const selectedFieldHiddenByFilter = Boolean(
+    selectedField && filterQuery.trim() && !filteredFields.some(f => f.id === selectedField.id)
+  )
+
+  const getFieldMappedState = (field: FieldRow): boolean | null => {
+    // Manually added rows have no PDF identifier and are always unmapped
+    if (!field.pdfFieldName) return false
+    if (!mappingAvailable) return null
+    return Boolean(mappedFieldNames?.has(field.pdfFieldName))
+  }
+
+  useEffect(() => {
+    if (!selectedFieldId || !openSections.fields || !fieldListRef.current) return
+    const target = Array.from(
+      fieldListRef.current.querySelectorAll<HTMLElement>('[data-field-row-id]')
+    ).find(el => el.dataset.fieldRowId === selectedFieldId)
+    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selectedFieldId, openSections.fields])
 
   return (
     <aside className="w-96 flex flex-col h-full min-h-0 bg-white border-l border-zinc-200 select-none overflow-hidden font-sans">
@@ -186,32 +210,41 @@ export function StudioSidebar({
               </div>
 
               {/* Scrollable Fields List Items */}
-              <div className="max-h-64 overflow-y-auto space-y-1 pr-0.5 divide-y divide-zinc-50 border border-zinc-100 rounded-md p-1 bg-zinc-50/40">
+              <div
+                ref={fieldListRef}
+                className="max-h-64 overflow-y-auto space-y-1 pr-0.5 divide-y divide-zinc-50 border border-zinc-100 rounded-md p-1 bg-zinc-50/40"
+              >
                 {filteredFields.map((field, idx) => {
                   const isSelected = selectedFieldId === field.id
+                  const isMapped = getFieldMappedState(field)
                   return (
                     <div
                       key={field.id}
-                      onClick={() => onSelectField(field.id)}
+                      data-field-row-id={field.id}
                       className={cn(
-                        'flex items-center justify-between p-1.5 rounded text-xs cursor-pointer transition-colors',
+                        'flex items-center justify-between gap-1 rounded text-xs transition-colors',
                         isSelected
                           ? 'bg-zinc-900 text-white font-medium'
                           : 'hover:bg-zinc-100 text-zinc-800'
                       )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectField(field.id)}
+                        aria-pressed={isSelected}
+                        className="flex-1 min-w-0 flex items-center gap-2 p-1.5 text-left rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-[-2px]"
+                      >
                         <span
                           className={cn(
-                            'font-mono text-[10px] w-5',
+                            'font-mono text-[10px] w-5 flex-shrink-0',
                             isSelected ? 'text-zinc-300 font-bold' : 'text-zinc-400'
                           )}
                         >
                           #{idx + 1}
                         </span>
-                        <div className="truncate">
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-xs">{field.name || 'Unnamed Field'}</p>
-                          <div className="flex items-center gap-1 mt-0.5">
+                          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                             <span
                               className={cn(
                                 'text-[9px] uppercase font-mono font-semibold px-1 rounded',
@@ -222,21 +255,31 @@ export function StudioSidebar({
                             >
                               {TYPE_VALUE_TO_LABEL[field.type] || field.type}
                             </span>
+                            {isMapped === false && (
+                              <span
+                                className={cn(
+                                  'text-[9px] uppercase font-mono font-semibold px-1 rounded',
+                                  isSelected
+                                    ? 'bg-zinc-700 text-zinc-200'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                )}
+                              >
+                                {t.studio.unmapped}
+                              </span>
+                            )}
                           </div>
                         </div>
-                      </div>
+                      </button>
 
                       <button
                         type="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          onRemoveField(field.id)
-                        }}
+                        onClick={() => onRemoveField(field.id)}
                         className={cn(
-                          'p-1 rounded hover:opacity-100 opacity-60 text-xs transition-opacity',
+                          'p-1.5 mr-0.5 rounded hover:opacity-100 opacity-60 text-xs transition-opacity flex-shrink-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600',
                           isSelected ? 'text-zinc-300 hover:text-white' : 'text-zinc-400 hover:text-red-600'
                         )}
                         title="Delete field"
+                        aria-label={`Delete ${field.name || 'Unnamed Field'}`}
                       >
                         ×
                       </button>
@@ -322,6 +365,36 @@ export function StudioSidebar({
                       ))}
                     </select>
                   </div>
+
+                  {selectedField.pdfFieldName && (
+                    <div className="pt-1 border-t border-zinc-200/70">
+                      <span className="text-[10px] uppercase font-mono text-zinc-500 font-semibold block">
+                        {t.studio.pdfField}
+                      </span>
+                      <p className="text-[11px] font-mono text-zinc-700 break-all mt-0.5">
+                        {selectedField.pdfFieldName}
+                      </p>
+                    </div>
+                  )}
+
+                  {getFieldMappedState(selectedField) === false && (
+                    <p className="text-[11px] text-amber-700">
+                      {t.studio.unmappedFieldHint}
+                    </p>
+                  )}
+
+                  {selectedFieldHiddenByFilter && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-600 pt-1 border-t border-zinc-200/70">
+                      <span>{t.studio.hiddenByFilter}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFilterQuery('')}
+                        className="text-blue-600 hover:text-blue-700 font-medium flex-shrink-0"
+                      >
+                        {t.studio.showAllFields}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-xs text-zinc-400 italic py-2 text-center">

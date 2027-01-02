@@ -8,10 +8,15 @@ import {
   Layers,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { resolvePreviewUrl } from '../../lib/api'
+import { resolvePreviewUrl, type FieldBox, type FormField, type FormValues } from '../../lib/api'
 import { cn, withPdfViewerParams } from '../../lib/utils'
 import { useTranslation } from '../../lib/i18n'
 import type { Template } from '../../types'
+import { PdfPreview } from '../fill-form/PdfPreview'
+
+// Stable empty values so Studio's blank PdfPreview doesn't reload on re-render
+const EMPTY_VALUES: FormValues = {}
+const EMPTY_BOXES: FieldBox[] = []
 
 interface DocumentViewerProps {
   template: Template | null
@@ -21,6 +26,12 @@ interface DocumentViewerProps {
   onFileSelect?: (file: File) => void
   isFilling?: boolean
   lastFillTime?: number
+  // Synchronized field-mapping preview (used for saved templates with unchanged PDFs)
+  useInteractivePreview?: boolean
+  interactiveFields?: FormField[]
+  selectedFieldName?: string | null
+  onSelectFieldName?: (name: string) => void
+  mappingStatusMessage?: string | null
 }
 
 export function DocumentViewer({
@@ -30,6 +41,11 @@ export function DocumentViewer({
   onFileSelect,
   isFilling = false,
   lastFillTime = 0,
+  useInteractivePreview = false,
+  interactiveFields,
+  selectedFieldName = null,
+  onSelectFieldName,
+  mappingStatusMessage = null,
 }: DocumentViewerProps) {
   const { t } = useTranslation()
   const [blankUrl, setBlankUrl] = useState<string>('')
@@ -166,6 +182,7 @@ export function DocumentViewer({
   }
 
   const isFilledAvailable = Boolean(filledUrl && filledUrl !== blankUrl)
+  const showInteractivePdf = Boolean(useInteractivePreview && template && !isFilledAvailable)
 
   return (
     <div className="flex-1 flex flex-col h-full bg-zinc-100 overflow-hidden border-r border-zinc-200 font-sans">
@@ -210,12 +227,23 @@ export function DocumentViewer({
         </div>
       </div>
 
+      {/* Non-blocking field-mapping notice (unsaved/changed PDF or coordinate load error) */}
+      {mappingStatusMessage && (
+        <div
+          role="status"
+          className="px-4 py-1.5 text-xs bg-amber-50 border-b border-amber-200 text-amber-800 flex-shrink-0"
+        >
+          {mappingStatusMessage}
+        </div>
+      )}
+
       {/* Main PDF Viewport Frame */}
       <div className="flex-1 bg-zinc-200/60 p-3 overflow-hidden flex items-center justify-center relative">
-        {frameUrl || blankUrl ? (
+        {showInteractivePdf || frameUrl || blankUrl ? (
           <div
             className={cn(
               'relative w-full h-full bg-white rounded-md shadow-sm border border-zinc-300 overflow-hidden transition-all duration-700',
+              showInteractivePdf && 'flex flex-col',
               isFadingInFilled && 'animate-fill-glow ring-2 ring-emerald-500/50'
             )}
             onAnimationEnd={e => {
@@ -224,8 +252,18 @@ export function DocumentViewer({
               if (e.target === e.currentTarget) setIsFadingInFilled(false)
             }}
           >
-            {/* If a filled version is available, support crossfade between blank and filled */}
-            {isFilledAvailable ? (
+            {showInteractivePdf && template ? (
+              <PdfPreview
+                key={template.id}
+                templateId={template.id}
+                values={EMPTY_VALUES}
+                highlight={EMPTY_BOXES}
+                interactiveFields={interactiveFields}
+                selectedFieldName={selectedFieldName}
+                onSelectFieldName={onSelectFieldName}
+                className="border-t-0"
+              />
+            ) : isFilledAvailable ? (
               <>
                 {/* Layer 1: Blank Template PDF (Base Layer) */}
                 {blankUrl && (

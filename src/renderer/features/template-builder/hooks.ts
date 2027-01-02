@@ -29,7 +29,11 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
 
   const updateRowById = useCallback((id: string, updates: Partial<FieldRow>) => {
     setFieldRows(prev =>
-      prev.map(row => (row.id === id ? { ...row, ...updates, id: row.id } : row))
+      prev.map(row =>
+        row.id === id
+          ? { ...row, ...updates, id: row.id, pdfFieldName: row.pdfFieldName }
+          : row
+      )
     )
   }, [setFieldRows])
 
@@ -43,7 +47,7 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
   }, [setFieldRows])
 
   const seedFromApiFields = useCallback(
-    (fields: Array<{ name: string; description?: string; type: string }>, confirmReplace = true) => {
+    (fields: Array<{ name: string; pdfFieldName?: string; description?: string; type: string }>, confirmReplace = true) => {
       const hasExisting = fieldRows.some(r => r.name.trim())
       if (confirmReplace && hasExisting) {
         const replace = window.confirm(
@@ -53,11 +57,15 @@ export function useFieldRows(external?: [FieldRow[], RowsSetter]) {
         if (!replace) return 'kept'
       }
       setFieldRows(
-        fields.map(f => ({
-          id: createFieldRowId(),
-          name: f.description || f.name || '',
-          type: normalizeFieldType(f.type),
-        }))
+        fields.map(f => {
+          const originalName = (f.pdfFieldName ?? f.name).trim()
+          return {
+            id: createFieldRowId(),
+            name: f.description || f.name || '',
+            pdfFieldName: originalName || undefined,
+            type: normalizeFieldType(f.type),
+          }
+        })
       )
       return 'seeded'
     },

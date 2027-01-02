@@ -10,11 +10,17 @@ import {
   updateTemplate,
   makeFillable,
   fetchTemplates,
+  fetchTemplateFields,
+  type FormField,
 } from '../../lib/api'
 import { DEFAULT_TEMPLATE_DIRECTORY, MAX_TEMPLATE_PDF_BYTES } from '../../lib/constants'
+import { useTranslation } from '../../lib/i18n'
 import { formatBytes } from '../../lib/utils'
 
+const EMPTY_FORM_FIELDS: FormField[] = []
+
 export function Studio() {
+  const { t } = useTranslation()
   const {
     templates,
     setTemplates,
@@ -48,6 +54,11 @@ export function Studio() {
   const [isMakeFillableLoading, setIsMakeFillableLoading] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null)
+  const [fieldsState, setFieldsState] = useState<{
+    templateId: number
+    fields: FormField[]
+    error: string | null
+  } | null>(null)
 
   const { fieldRows, seedFromApiFields, resetRows, ...rowEdits } = useFieldRows([draft.fieldRows, setStudioFieldRows])
   // Studio's flat {label: type} dict is lossy (it drops the extracted schema/tables and merges
@@ -91,6 +102,7 @@ export function Studio() {
         const schema = (fieldsObj as any).schema?.properties || fieldsObj
         const entries = Object.entries(schema).map(([k, v]: [string, any]) => ({
           name: typeof v === 'object' && v.description ? v.description : k,
+          pdfFieldName: k,
           type: typeof v === 'object' && v.type ? v.type : typeof v === 'string' ? v : 'string',
         }))
         if (entries.length > 0) {
@@ -113,6 +125,60 @@ export function Studio() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTemplate])
+
+  // Fetch widget coordinates only for a saved template whose PDF has not changed
+  const highlightTemplateId = activeTemplate && !draft.pdfChanged ? activeTemplate.id : null
+  useEffect(() => {
+    if (highlightTemplateId === null) return
+
+    let cancelled = false
+    fetchTemplateFields(highlightTemplateId)
+      .then(fields => {
+        if (!cancelled) setFieldsState({ templateId: highlightTemplateId, fields, error: null })
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setFieldsState({
+            templateId: highlightTemplateId,
+            fields: EMPTY_FORM_FIELDS,
+            error: err instanceof Error ? err.message : 'Request failed.',
+          })
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [highlightTemplateId])
+
+  // Keying by templateId avoids showing stale coordinates for a frame on template switch
+  const currentFieldsState =
+    highlightTemplateId !== null && fieldsState?.templateId === highlightTemplateId
+      ? fieldsState
+      : null
+  const templateFields = currentFieldsState?.fields ?? EMPTY_FORM_FIELDS
+  const fieldsError = currentFieldsState?.error ?? null
+  const mappingAvailable = currentFieldsState !== null && currentFieldsState.error === null
+
+  const mappedFieldNames = useMemo(
+    () => new Set(templateFields.filter(field => field.boxes.length > 0).map(field => field.name)),
+    [templateFields]
+  )
+
+  const selectedPdfFieldName = fieldRows.find(row => row.id === selectedFieldId)?.pdfFieldName ?? null
+
+  const mappingStatusMessage = draft.pdfChanged && activeTemplate
+    ? t.studio.pdfChangedMappingNotice
+    : !activeTemplate && Boolean(uploadedPdfPath)
+      ? t.studio.unsavedPdfMappingNotice
+      : fieldsError
+        ? `${t.studio.mappingLoadFailed} ${fieldsError}`
+        : null
+
+  const handleSelectPdfField = (pdfFieldName: string) => {
+    const match = fieldRows.find(row => row.pdfFieldName === pdfFieldName)
+    if (match) setSelectedFieldId(match.id)
+  }
 
   // Handle PDF file selection & upload
   const handleFileSelect = async (file: File) => {
@@ -334,6 +400,11 @@ export function Studio() {
           fields={fieldRows}
           pdfPath={uploadedPdfPath || activeTemplate?.pdf_path}
           onFileSelect={handleFileSelect}
+          useInteractivePreview={highlightTemplateId !== null}
+          interactiveFields={mappingAvailable ? templateFields : undefined}
+          selectedFieldName={selectedPdfFieldName}
+          onSelectFieldName={handleSelectPdfField}
+          mappingStatusMessage={mappingStatusMessage}
         />
 
         {/* Right Pane (1/3 width): Studio Sidebar */}
@@ -351,6 +422,8 @@ export function Studio() {
           onUpdateField={updateRow}
           selectedFieldId={selectedFieldId}
           onSelectField={setSelectedFieldId}
+          mappedFieldNames={mappedFieldNames}
+          mappingAvailable={mappingAvailable}
           onMakeFillable={handleMakeFillable}
           isMakeFillableLoading={isMakeFillableLoading}
           onRegisterTemplate={activeTemplate ? handleSaveTemplate : handleRegisterTemplate}

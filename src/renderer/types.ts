@@ -10,6 +10,8 @@ export interface Template {
 export interface FieldRow {
   id: string
   name: string
+  /** Immutable original PDF widget name when seeded from a PDF/schema; undefined for manually added rows. */
+  pdfFieldName?: string
   description?: string
   type: string
 }

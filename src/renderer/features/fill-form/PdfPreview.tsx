@@ -1,22 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as pdfjs from 'pdfjs-dist'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { Loader2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { previewFormPdf, type FieldBox, type FormValues } from '../../lib/api'
+import { previewFormPdf, type FieldBox, type FormField, type FormValues } from '../../lib/api'
 import { useTranslation } from '../../lib/i18n'
+import { cn } from '../../lib/utils'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
 const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2]
 const PAGE_GAP = 12
+const EMPTY_BOXES: FieldBox[] = []
 
 interface PdfPreviewProps {
   templateId: number
   values: FormValues
   // Where the focused field is drawn; outlined and scrolled into view
   highlight: FieldBox[]
+  // Optional interactive field-mapping mode (used by Studio)
+  interactiveFields?: FormField[]
+  selectedFieldName?: string | null
+  onSelectFieldName?: (name: string) => void
+  className?: string
 }
 
 /**
@@ -25,7 +32,15 @@ interface PdfPreviewProps {
  * where it sits. The outline is an overlay; it is never part of the PDF.
  * Mount with `key={templateId}` so switching forms starts clean.
  */
-export function PdfPreview({ templateId, values, highlight }: PdfPreviewProps) {
+export function PdfPreview({
+  templateId,
+  values,
+  highlight,
+  interactiveFields,
+  selectedFieldName = null,
+  onSelectFieldName,
+  className,
+}: PdfPreviewProps) {
   const { t } = useTranslation()
   const scroller = useRef<HTMLDivElement>(null)
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
@@ -69,9 +84,24 @@ export function PdfPreview({ templateId, values, highlight }: PdfPreviewProps) {
     return () => observer.disconnect()
   }, [])
 
+  // In interactive mode derive active boxes from interactiveFields so callers don't duplicate them
+  const activeHighlight = useMemo(
+    () =>
+      interactiveFields
+        ? selectedFieldName
+          ? interactiveFields.find(f => f.name === selectedFieldName)?.boxes ?? EMPTY_BOXES
+          : EMPTY_BOXES
+        : highlight,
+    [interactiveFields, selectedFieldName, highlight]
+  )
+
   // Bring the outlined field to the middle of the pane, on whichever page it is
-  const highlightKey = highlight.map(b => `${b.page}:${b.x}:${b.y}`).join('|')
+  const highlightKey = [
+    selectedFieldName ?? '',
+    ...activeHighlight.map(b => `${b.page}:${b.x}:${b.y}:${b.w}:${b.h}`),
+  ].join('|')
   useEffect(() => {
+    if (activeHighlight.length === 0) return
     const pane = scroller.current
     const target = pane?.querySelector<HTMLElement>('[data-field-highlight]')
     if (!pane || !target) return
@@ -82,11 +112,11 @@ export function PdfPreview({ templateId, values, highlight }: PdfPreviewProps) {
       left: pane.scrollLeft + box.left - paneBox.left - (pane.clientWidth - box.width) / 2,
       behavior: 'smooth',
     })
-  }, [highlightKey, pdf, zoom])
+  }, [highlightKey, activeHighlight.length, pdf, zoom])
 
   const step = ZOOM_STEPS.indexOf(zoom)
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col bg-white border-t border-zinc-300">
+    <div className={cn('relative flex-1 min-h-0 flex flex-col bg-white border-t border-zinc-300', className)}>
       <div
         ref={scroller}
         className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] bg-zinc-50"
@@ -111,7 +141,10 @@ export function PdfPreview({ templateId, values, highlight }: PdfPreviewProps) {
               pdf={pdf}
               index={index}
               width={Math.round(fitWidth * zoom)}
-              boxes={highlight.filter(box => box.page === index)}
+              boxes={interactiveFields ? EMPTY_BOXES : activeHighlight.filter(box => box.page === index)}
+              interactiveFields={interactiveFields}
+              selectedFieldName={selectedFieldName}
+              onSelectFieldName={onSelectFieldName}
             />
           ))
         )}
@@ -150,9 +183,20 @@ interface PdfPageProps {
   // CSS pixels
   width: number
   boxes: FieldBox[]
+  interactiveFields?: FormField[]
+  selectedFieldName?: string | null
+  onSelectFieldName?: (name: string) => void
 }
 
-function PdfPage({ pdf, index, width, boxes }: PdfPageProps) {
+function PdfPage({
+  pdf,
+  index,
+  width,
+  boxes,
+  interactiveFields,
+  selectedFieldName,
+  onSelectFieldName,
+}: PdfPageProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   // Height over width; US Letter until the real page has been read
   const [shape, setShape] = useState(11 / 8.5)
@@ -195,19 +239,64 @@ function PdfPage({ pdf, index, width, boxes }: PdfPageProps) {
       style={{ width, height: Math.round(width * shape), marginBottom: PAGE_GAP }}
     >
       <canvas ref={canvas} className="block w-full h-full" />
-      {boxes.map((box, i) => (
-        <div
-          key={i}
-          data-field-highlight
-          className="absolute rounded-[2px] bg-blue-500/10 outline outline-2 outline-blue-600 pointer-events-none"
-          style={{
-            left: `${box.x * 100}%`,
-            top: `${box.y * 100}%`,
-            width: `${box.w * 100}%`,
-            height: `${box.h * 100}%`,
-          }}
-        />
-      ))}
+      {interactiveFields ? (
+        interactiveFields.flatMap(field => {
+          const isSelected = Boolean(selectedFieldName && field.name === selectedFieldName)
+          return field.boxes
+            .filter(box => box.page === index)
+            .map((box, i) => {
+              const style = {
+                left: `${box.x * 100}%`,
+                top: `${box.y * 100}%`,
+                width: `${box.w * 100}%`,
+                height: `${box.h * 100}%`,
+              }
+              const overlayClass = cn(
+                'absolute rounded-[2px] transition-colors',
+                isSelected
+                  ? 'z-20 bg-blue-500/20 outline outline-2 outline-blue-600 ring-2 ring-blue-500/30'
+                  : 'z-10 bg-blue-500/5 border border-blue-500/40 hover:bg-blue-500/15 hover:border-blue-600',
+                onSelectFieldName
+                  ? 'cursor-pointer focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700 focus-visible:outline-offset-1'
+                  : 'pointer-events-none'
+              )
+              const sharedProps = {
+                'data-field-highlight': isSelected ? '' : undefined,
+                'data-pdf-field-name': field.name,
+                className: overlayClass,
+                style,
+              }
+              if (onSelectFieldName) {
+                return (
+                  <button
+                    key={`${field.name}-${i}`}
+                    type="button"
+                    aria-label={field.label || field.name}
+                    aria-pressed={isSelected}
+                    title={field.label || field.name}
+                    onClick={() => onSelectFieldName(field.name)}
+                    {...sharedProps}
+                  />
+                )
+              }
+              return <div key={`${field.name}-${i}`} {...sharedProps} />
+            })
+        })
+      ) : (
+        boxes.map((box, i) => (
+          <div
+            key={i}
+            data-field-highlight
+            className="absolute rounded-[2px] bg-blue-500/10 outline outline-2 outline-blue-600 pointer-events-none"
+            style={{
+              left: `${box.x * 100}%`,
+              top: `${box.y * 100}%`,
+              width: `${box.w * 100}%`,
+              height: `${box.h * 100}%`,
+            }}
+          />
+        ))
+      )}
     </div>
   )
 }
