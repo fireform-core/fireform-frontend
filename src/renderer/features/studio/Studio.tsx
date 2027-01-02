@@ -101,9 +101,26 @@ export function Studio() {
     rowEdits.updateRowById(id, updates)
   }
 
-  // Hook for voice transcription
-  const baseNarrativeRef = useRef('')
+  // `before` is the narrative from the start of the recording, `written` is that plus the words
+  // heard so far. Anything after `written` was typed in the meantime and has to stay.
+  const dictationRef = useRef({ before: '', written: '' })
 
+  const writeDictation = (transcript: string, isFinal = false) => {
+    const clean = transcript.replace(/\s+/g, ' ').trim()
+    if (!clean) return
+    const dictation = dictationRef.current
+    const text = useStore.getState().narrativeText
+    if (!text.startsWith(dictation.written)) {
+      // Something further up was changed: leave it alone and add the final transcript at the end
+      if (!isFinal) return
+      dictation.before = dictation.written = text
+    }
+    const typed = text.slice(dictation.written.length)
+    dictation.written = dictation.before.trim() ? `${dictation.before.trimEnd()}\n${clean}` : clean
+    setNarrativeText(dictation.written + (typed.trim() ? `\n${typed.trimStart()}` : typed))
+  }
+
+  // Hook for voice transcription
   const {
     sttState,
     sttStatus,
@@ -113,28 +130,15 @@ export function Studio() {
   } = useSpeechRecording(
     transcript => {
       if (transcript) {
-        const clean = transcript.replace(/\s+/g, ' ').trim()
-        const base = baseNarrativeRef.current
-        const combined = base ? `${base}\n${clean}` : clean
-        setNarrativeText(combined)
-        baseNarrativeRef.current = combined
+        writeDictation(transcript, true)
         setStatusMessage({ text: 'Voice transcript added to narrative.', type: 'success' })
       }
     },
-    {
-      language,
-      onInterim: interim => {
-        if (interim) {
-          const clean = interim.replace(/\s+/g, ' ').trim()
-          const base = baseNarrativeRef.current
-          setNarrativeText(base ? `${base}\n${clean}` : clean)
-        }
-      },
-    }
+    { language, onInterim: writeDictation }
   )
 
   const startRecording = () => {
-    baseNarrativeRef.current = narrativeText.trim()
+    dictationRef.current = { before: narrativeText, written: narrativeText }
     setStatusMessage(prev => (prev?.type === 'error' ? null : prev))
     void startRecordingRaw()
   }
