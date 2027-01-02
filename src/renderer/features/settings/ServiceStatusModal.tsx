@@ -24,7 +24,8 @@ import {
   type SystemHealthProbeResult,
 } from '../../lib/api'
 import { API_BASE_URL } from '../../lib/constants'
-import { localeFor, useTranslation } from '../../lib/i18n'
+import { useTranslation } from '../../lib/i18n'
+import { formatTime } from '../../lib/i18n/format'
 import { cn } from '../../lib/utils'
 
 type DiagnosticState = 'connected' | 'degraded' | 'unreachable' | 'disabled' | 'checking'
@@ -126,13 +127,12 @@ function normalizeCustomTarget(input: string): { url: string; port: string } | n
 }
 
 export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
-  const { language } = useTranslation()
-  const locale = localeFor(language)
+  const { locale } = useTranslation()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [running, setRunning] = useState(true)
   const [rows, setRows] = useState<ServiceRow[]>([])
   const [healthResult, setHealthResult] = useState<SystemHealthProbeResult | null>(null)
-  const [lastChecked, setLastChecked] = useState<string | null>(null)
+  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null)
 
   const [customTarget, setCustomTarget] = useState('8080')
   const [probingCustom, setProbingCustom] = useState(false)
@@ -383,20 +383,20 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
       if (cancelled) return
       setHealthResult(result.health)
       setRows(result.rows)
-      setLastChecked(new Date().toLocaleTimeString(locale))
+      setLastCheckedAt(new Date())
       setRunning(false)
     })
     return () => {
       cancelled = true
     }
-  }, [collectDiagnostics, locale])
+  }, [collectDiagnostics])
 
   const handleRefresh = async () => {
     setRunning(true)
     const result = await collectDiagnostics()
     setHealthResult(result.health)
     setRows(result.rows)
-    setLastChecked(new Date().toLocaleTimeString(locale))
+    setLastCheckedAt(new Date())
     setRunning(false)
   }
 
@@ -483,7 +483,7 @@ export function ServiceStatusModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
             <span className="text-zinc-500">
-              {lastChecked ? `Last checked at ${lastChecked}` : 'Checking…'}
+              {lastCheckedAt ? `Last checked at ${formatTime(lastCheckedAt, locale)}` : 'Checking…'}
             </span>
           </div>
 

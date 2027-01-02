@@ -23,8 +23,15 @@ import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Input } from '../../components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
-import { cn } from '../../lib/utils'
-import { localeFor, useTranslation } from '../../lib/i18n'
+import { cn, formatBytes } from '../../lib/utils'
+import { useTranslation } from '../../lib/i18n'
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatShortMonth,
+  parseCalendarDate,
+} from '../../lib/i18n/format'
 import {
   describePeriod,
   downloadBlob,
@@ -81,7 +88,7 @@ export function Reports() {
 // ── Request form ─────────────────────────────────────────────────────────────
 
 function ReportRequestForm({ onStarted }: { onStarted: (job: Omit<ActiveReport, 'startedAt'>) => void }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const now = new Date()
   const currentYear = now.getFullYear()
 
@@ -109,13 +116,15 @@ function ReportRequestForm({ onStarted }: { onStarted: (job: Omit<ActiveReport, 
   const selection: PeriodSelection = { periodType, year: yearNumber, month, quarter }
   const future = yearValid && isFuturePeriod(selection, now)
   const periodDesc = yearValid ? describePeriod(selection) : { label: '', fileStem: '' }
-  const displayLabel = yearValid
-    ? (periodType === 'monthly'
-        ? `${t.reports.months[month - 1]} ${yearNumber}`
-        : periodType === 'quarterly'
-        ? `Q${quarter} ${yearNumber}`
-        : `${yearNumber}`)
-    : ''
+  const structuredPeriod: ActiveReport['period'] | undefined = yearValid
+    ? {
+        periodType,
+        year: yearNumber,
+        ...(periodType === 'monthly' ? { month } : {}),
+        ...(periodType === 'quarterly' ? { quarter } : {}),
+      }
+    : undefined
+  const displayLabel = structuredPeriod ? formatReportPeriod(structuredPeriod, locale, t.reports.quarterPeriod) : ''
   const canSubmit = yearValid && !future && !submitting
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,6 +145,7 @@ function ReportRequestForm({ onStarted }: { onStarted: (job: Omit<ActiveReport, 
         reportId: response.report_id,
         format,
         periodLabel: displayLabel || periodDesc.label,
+        period: structuredPeriod,
         fileStem: periodDesc.fileStem,
       })
     } catch (err) {
@@ -201,15 +211,20 @@ function ReportRequestForm({ onStarted }: { onStarted: (job: Omit<ActiveReport, 
               <label className="space-y-1.5 block">
                 <span className="text-[11px] font-semibold text-zinc-700">{t.reports.month}</span>
                 <select className={SELECT_CLASS} value={month} onChange={e => setMonth(Number(e.target.value))}>
-                  {t.reports.months.map((name, index) => (
-                    <option
-                      key={name}
-                      value={index + 1}
-                      disabled={yearValid && isFuturePeriod({ ...selection, month: index + 1 }, now)}
-                    >
-                      {name}
-                    </option>
-                  ))}
+                  {Array.from({ length: 12 }, (_, index) => {
+                    const name = new Intl.DateTimeFormat(locale, { month: 'long' }).format(
+                      new Date(2024, index, 1)
+                    )
+                    return (
+                      <option
+                        key={index + 1}
+                        value={index + 1}
+                        disabled={yearValid && isFuturePeriod({ ...selection, month: index + 1 }, now)}
+                      >
+                        {name}
+                      </option>
+                    )
+                  })}
                 </select>
               </label>
             )}
@@ -224,7 +239,7 @@ function ReportRequestForm({ onStarted }: { onStarted: (job: Omit<ActiveReport, 
                       value={q}
                       disabled={yearValid && isFuturePeriod({ ...selection, quarter: q }, now)}
                     >
-                      Q{q} ({t.reports.months[(q - 1) * 3].slice(0, 3)}–{t.reports.months[(q - 1) * 3 + 2].slice(0, 3)})
+                      {formatQuarterShort(q, t.reports.quarterShort)} ({formatShortMonth((q - 1) * 3, locale)}–{formatShortMonth((q - 1) * 3 + 2, locale)})
                     </option>
                   ))}
                 </select>
@@ -299,9 +314,10 @@ function ReportJobPanel({
   onRetry: () => void
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const state = useReportPolling(job)
   const now = useNow(state.phase === 'processing')
+  const periodLabel = job.period ? formatReportPeriod(job.period, locale, t.reports.quarterPeriod) : job.periodLabel
 
   if (state.phase === 'processing') {
     const elapsed = Math.max(0, Math.round((now - job.startedAt) / 1000))
@@ -310,10 +326,10 @@ function ReportJobPanel({
       <Card>
         <CardContent className="p-10 flex flex-col items-center text-center" role="status" aria-live="polite">
           <div className="w-8 h-8 border-2 border-zinc-900 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-sm font-semibold text-zinc-900">{t.reports.generatingReport.replace('{period}', job.periodLabel)}</p>
+          <p className="text-sm font-semibold text-zinc-900">{t.reports.generatingReport.replace('{period}', periodLabel)}</p>
           <p className="text-xs text-zinc-500 mt-1">
-            {job.format.toUpperCase()} · {t.reports.runningFor} {elapsed}{t.reports.seconds}
-            {nextIn !== null && ` · ${t.reports.checkingAgainIn} ${nextIn}${t.reports.seconds}`}
+            {job.format.toUpperCase()} · {t.reports.runningFor} {formatNumber(elapsed, locale)}{t.reports.seconds}
+            {nextIn !== null && ` · ${t.reports.checkingAgainIn} ${formatNumber(nextIn, locale)}${t.reports.seconds}`}
           </p>
           <p className="text-[11px] text-zinc-400 mt-3">{t.reports.backgroundNotice}</p>
           <Button variant="ghost" size="sm" className="mt-4" onClick={onClose}>
@@ -330,7 +346,7 @@ function ReportJobPanel({
         <CardContent className="p-6 text-center" role="alert">
           <TriangleAlert className="w-6 h-6 text-red-600 mx-auto mb-2" />
           <p className="text-sm font-semibold text-red-900">
-            {state.timedOut ? t.reports.reportTakingTooLong : t.reports.couldNotGetReport.replace('{period}', job.periodLabel)}
+            {state.timedOut ? t.reports.reportTakingTooLong : t.reports.couldNotGetReport.replace('{period}', periodLabel)}
           </p>
           <p className="text-xs text-red-700 mt-1">{state.message}</p>
           {state.code && <p className="text-[10px] font-mono text-red-500 mt-1">{state.code}</p>}
@@ -358,9 +374,9 @@ function ReportJobPanel({
           <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-3">
             <FileText className="w-5 h-5 text-emerald-700" />
           </div>
-          <p className="text-sm font-semibold text-zinc-900">{t.reports.reportReady.replace('{period}', job.periodLabel)}</p>
+          <p className="text-sm font-semibold text-zinc-900">{t.reports.reportReady.replace('{period}', periodLabel)}</p>
           <p className="text-xs text-zinc-500 mt-1 font-mono">
-            {state.filename} · {formatBytes(state.blob.size)}
+            {state.filename} · {formatBytes(state.blob.size, locale)}
           </p>
           <div className="flex gap-2 mt-4">
             <Button onClick={() => downloadBlob(state.blob, state.filename)}>
@@ -390,8 +406,7 @@ function JsonReportView({
   fileStem: string
   onClose: () => void
 }) {
-  const { t, language } = useTranslation()
-  const locale = localeFor(language)
+  const { t, locale } = useTranslation()
   const { summary, submissions } = report
   const { setPreviewPath, setActiveTab } = useStore(s => ({
     setPreviewPath: s.setPreviewPath,
@@ -411,7 +426,7 @@ function JsonReportView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-zinc-900 flex items-center gap-2">
-            {report.period_label}
+            {formatJsonReportTitle(report, locale, t.reports.quarterPeriod)}
             <Badge variant="outline" className="text-[10px] font-mono capitalize">{report.period_type}</Badge>
           </h2>
           <p className="text-[11px] text-zinc-500 font-mono">
@@ -430,8 +445,8 @@ function JsonReportView({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label={t.reports.totalSubmissions} value={formatCount(summary.total_submissions, locale)} />
-        <StatCard label={t.reports.templatesUsed} value={formatCount(templateEntries.length, locale)} />
+        <StatCard label={t.reports.totalSubmissions} value={formatNumber(summary.total_submissions, locale)} />
+        <StatCard label={t.reports.templatesUsed} value={formatNumber(templateEntries.length, locale)} />
         <StatCard label={t.reports.mostActiveTemplate} value={mostActiveTemplate} />
       </div>
 
@@ -454,8 +469,8 @@ function JsonReportView({
                 <tbody className="divide-y divide-zinc-100">
                   {summary.groups.map(group => (
                     <tr key={group.period}>
-                      <td className="py-2 font-medium text-zinc-900">{group.period}</td>
-                      <td className="py-2 text-right font-mono">{formatCount(group.submission_count, locale)}</td>
+                      <td className="py-2 font-medium text-zinc-900">{formatGroupPeriod(group.period, locale, t.reports.quarterPeriod)}</td>
+                      <td className="py-2 text-right font-mono">{formatNumber(group.submission_count, locale)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -467,7 +482,7 @@ function JsonReportView({
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold text-zinc-900">{t.reports.formSubmissions} ({formatCount(submissions.length, locale)})</CardTitle>
+          <CardTitle className="text-sm font-semibold text-zinc-900">{t.reports.formSubmissions} ({formatNumber(submissions.length, locale)})</CardTitle>
         </CardHeader>
         <CardContent>
           {submissions.length === 0 ? (
@@ -567,7 +582,7 @@ function BreakdownCard({
             <div key={key}>
               <div className="flex justify-between text-[11px] mb-1">
                 <span className="font-medium text-zinc-700">{humanize(key)}</span>
-                <span className="font-mono text-zinc-500">{formatCount(count, locale)}</span>
+                <span className="font-mono text-zinc-500">{formatNumber(count, locale)}</span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
                 <div className={cn('h-full rounded-full', barClass)} style={{ width: `${(count / max) * 100}%` }} />
@@ -587,30 +602,73 @@ function humanize(value: string | null | undefined): string {
   return value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+function formatQuarterShort(quarter: number, template: string): string {
+  return template.replace('{q}', String(quarter))
 }
 
-function formatCount(value: number, locale?: string): string {
-  return locale ? value.toLocaleString(locale) : String(value)
+function formatQuarterPeriod(quarter: number, year: number, template: string): string {
+  return template.replace('{q}', String(quarter)).replace('{year}', String(year))
 }
 
-// Calendar dates ("2026-07-01") are parsed as local dates so they don't shift a day in
-// timezones west of UTC.
-function formatDate(value: string | null | undefined, locale?: string): string {
-  if (!value) return '—'
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  const date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+function formatReportPeriod(
+  period: NonNullable<ActiveReport['period']>,
+  locale?: string,
+  quarterPeriodTemplate = 'Q{q} {year}'
+): string {
+  if (period.periodType === 'monthly' && period.month !== undefined && period.month >= 1 && period.month <= 12) {
+    return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
+      new Date(period.year, period.month - 1, 1)
+    )
+  }
+  if (
+    period.periodType === 'quarterly' &&
+    period.quarter !== undefined &&
+    Number.isInteger(period.quarter) &&
+    period.quarter >= 1 &&
+    period.quarter <= 4
+  ) {
+    return formatQuarterPeriod(period.quarter, period.year, quarterPeriodTemplate)
+  }
+  return String(period.year)
 }
 
-function formatDateTime(value: string, locale?: string): string {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(locale, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+function formatJsonReportTitle(report: PeriodicReport, locale?: string, quarterPeriodTemplate = 'Q{q} {year}'): string {
+  const startDate = parseCalendarDate(report.summary.date_from)
+  if (!startDate) return report.period_label
+  if (report.period_type === 'monthly') {
+    return formatReportPeriod(
+      { periodType: 'monthly', year: startDate.getFullYear(), month: startDate.getMonth() + 1 },
+      locale,
+      quarterPeriodTemplate
+    )
+  }
+  if (report.period_type === 'quarterly') {
+    return formatReportPeriod(
+      { periodType: 'quarterly', year: startDate.getFullYear(), quarter: Math.floor(startDate.getMonth() / 3) + 1 },
+      locale,
+      quarterPeriodTemplate
+    )
+  }
+  return String(startDate.getFullYear())
+}
+
+function formatGroupPeriod(period: string, locale?: string, quarterPeriodTemplate = 'Q{q} {year}'): string {
+  const monthMatch = /^(\d{4})-(\d{2})$/.exec(period.trim())
+  if (monthMatch) {
+    const year = Number(monthMatch[1])
+    const month = Number(monthMatch[2])
+    if (month >= 1 && month <= 12) {
+      return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
+        new Date(year, month - 1, 1)
+      )
+    }
+  }
+  const quarterMatch = /^(\d{4})-Q([1-4])$/.exec(period.trim())
+  if (quarterMatch) {
+    return formatQuarterPeriod(Number(quarterMatch[2]), Number(quarterMatch[1]), quarterPeriodTemplate)
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(period.trim())) {
+    return formatDate(period, locale)
+  }
+  return period
 }

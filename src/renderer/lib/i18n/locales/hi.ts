@@ -189,6 +189,8 @@ export const hi: Translations = {
     year: 'वर्ष',
     month: 'माह',
     quarter: 'तिमाही',
+    quarterShort: 'तिमाही {q}',
+    quarterPeriod: 'तिमाही {q} {year}',
     format: 'फ़ॉर्मेट',
     pdfHint: 'डाउनलोड के लिए प्रिंट करने योग्य दस्तावेज़',
     jsonHint: 'यहाँ दिखाया जाने वाला संरचित डेटा',

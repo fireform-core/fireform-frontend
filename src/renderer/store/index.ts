@@ -7,6 +7,7 @@ import {
   type LLMModelsResponse,
   type LLMProviderName,
   type ModelProgress,
+  type PeriodType,
   type ReportFormat,
 } from '../lib/api'
 import { isUsable, reconcileChoice } from '../lib/llmModels'
@@ -45,6 +46,13 @@ export interface ActiveReport {
   reportId: string
   format: ReportFormat
   periodLabel: string
+  // Structured selection so period labels re-render immediately on language switch
+  period?: {
+    periodType: PeriodType
+    year: number
+    month?: number
+    quarter?: number
+  }
   // Used to name the downloaded file, e.g. "FireForm_Quarterly_2026-Q3"
   fileStem: string
   startedAt: number

@@ -189,6 +189,8 @@ export const zhHans: Translations = {
     year: '年份',
     month: '月份',
     quarter: '季度',
+    quarterShort: '第{q}季度',
+    quarterPeriod: '{year}年第{q}季度',
     format: '格式',
     pdfHint: '可下载打印的文档',
     jsonHint: '在此处显示的结构化数据',
