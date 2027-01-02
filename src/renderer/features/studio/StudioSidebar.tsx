@@ -123,7 +123,7 @@ export function StudioSidebar({
     if (!filterQuery.trim()) return fieldRows
     const q = filterQuery.toLowerCase()
     return fieldRows.filter(
-      f => f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q)
+      f => f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q) || (f.description?.toLowerCase().includes(q) ?? false)
     )
   }, [fieldRows, filterQuery])
 
@@ -392,6 +392,17 @@ export function StudioSidebar({
                           </span>
                           <div className="truncate">
                             <p className="truncate text-xs">{field.name || 'Unnamed Field'}</p>
+                            {field.description && field.description.trim() !== field.name?.trim() && (
+                              <p
+                                className={cn(
+                                  'truncate text-[10px]',
+                                  isSelected ? 'text-zinc-300' : 'text-zinc-500'
+                                )}
+                                title={field.description}
+                              >
+                                {field.description}
+                              </p>
+                            )}
                             <div className="flex items-center gap-1 mt-0.5">
                               <span
                                 className={cn(
