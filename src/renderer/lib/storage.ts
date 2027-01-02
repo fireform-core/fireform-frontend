@@ -75,7 +75,7 @@ export function loadPinnedLLMModels(): PinnedLLMModels {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
 
-    const providers: LLMProviderName[] = ['ollama', 'gemini', 'openai', 'anthropic', 'custom']
+    const providers: LLMProviderName[] = ['llama_cpp', 'ollama', 'gemini', 'openai', 'anthropic', 'custom']
     return Object.fromEntries(
       providers.flatMap(provider => {
         const models = (parsed as Record<string, unknown>)[provider]
