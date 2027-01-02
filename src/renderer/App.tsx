@@ -74,8 +74,8 @@ export function App() {
       if (activeTemplateId === null && loaded[0]) setActiveTemplateId(loaded[0].id)
       setReady(true)
 
-      // Onboarding: check if bundled llama.cpp needs initial .gguf setup,
-      // otherwise fall back to Ollama provisioning when running without bundled llama-server.
+      // Onboarding: show First-Run GGUF setup when bundled llama.cpp has no model yet.
+      // Fallback runtime is always llama.cpp; never auto-download Ollama models.
       try {
         const catalog = await fetchLLMModels()
         const anyAvailable = catalog.providers.some(p => p.available && p.models.length > 0)
@@ -83,14 +83,6 @@ export function App() {
           const setup = await window.fireformDesktop.getSetupStatus()
           if (setup.hasLlamaBinary && setup.models.length === 0) {
             setShowDesktopSetup(true)
-            return
-          }
-        }
-        if (!window.fireformDesktop) {
-          const ollamaProvider = catalog.providers.find(p => p.provider === 'ollama')
-          const hasQwen = ollamaProvider?.models.some(m => m.name === 'qwen2.5:3b' && m.installed)
-          if (!hasQwen) {
-            void useStore.getState().startModelDownload('ollama', 'qwen2.5:3b')
           }
         }
       } catch {

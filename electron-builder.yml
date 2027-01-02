@@ -24,3 +24,4 @@ linux:
   icon: resources/icon.png
   category: Utility
   target: AppImage
+  artifactName: ${productName}-${version}-${arch}.${ext}

@@ -56,7 +56,7 @@ export function ModelSelector({
     ? draft.choice
     : null
   const baseChoice = selectedLLM || (catalog ? defaultChoice(catalog) : null)
-  const selectedProvider = draftChoice?.provider || baseChoice?.provider || 'ollama'
+  const selectedProvider = draftChoice?.provider || baseChoice?.provider || 'llama_cpp'
   const selectedModel = draftChoice?.model || baseChoice?.model || ''
   const provider = providers.find(item => item.provider === selectedProvider)
   const options = optionsFor(provider)
