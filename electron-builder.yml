@@ -17,6 +17,12 @@ mac:
   icon: resources/icon.icns
   darkModeSupport: true
   target: dmg
+  # Ad-hoc signature until there is an Apple Developer account. Without it macOS
+  # reports the downloaded app as damaged.
+  identity: "-"
+  # Only needed for notarization, and it would block the microphone without an
+  # extra entitlement.
+  hardenedRuntime: false
 win:
   icon: resources/icon.ico
   target: nsis
