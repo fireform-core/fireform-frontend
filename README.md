@@ -27,6 +27,16 @@ A desktop Electron + React application for building and filling structured forms
 - PDF preview component for document review
 - Local storage utilities and app state management via Zustand
 
+## Installing on macOS
+
+FireForm isn't notarized by Apple yet, so macOS blocks it the first time you open it. To allow it:
+
+1. Download the `.dmg` from the [releases page](https://github.com/fireform-core/fireform-frontend/releases) and drag FireForm to Applications.
+2. Open FireForm and click **Done** to close the warning.
+3. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**.
+
+You only need to do this once per version.
+
 ## Getting Started
 
 ### Prerequisites
