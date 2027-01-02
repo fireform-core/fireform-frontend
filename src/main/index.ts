@@ -23,6 +23,10 @@ import { captureAppLog, exportLogs, getLogDir, openLogFile, readRecentLog } from
 
 app.setName('FireForm')
 
+// Two copies would need the same port and database, so a second one closes and shows the first.
+const isFirstCopy = app.requestSingleInstanceLock()
+if (!isFirstCopy) app.quit()
+
 let backendProcess: ChildProcess | null = null
 let mainWindow: BrowserWindow | null = null
 let quitting = false
@@ -422,7 +426,14 @@ function createWindow(): void {
   }
 }
 
+app.on('second-instance', () => {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.focus()
+})
+
 app.whenReady().then(async () => {
+  if (!isFirstCopy) return
   captureAppLog()
   buildMenu()
   registerDesktopIpcHandlers()
