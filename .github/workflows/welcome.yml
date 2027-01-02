@@ -57,6 +57,7 @@ jobs:
               '',
               '- Join our **Discord** to ask questions, meet the team, and coordinate with other contributors: https://discord.gg/GjTvNXTrzP',
               `- Check out our [Contributing Guide](https://github.com/${owner}/${repo}/blob/HEAD/CONTRIBUTING.md) before getting started.`,
+              '- Please note: new issues that appear AI-generated or focus on very low-impact edge cases will be automatically closed as **not planned**.',
               '',
               'Happy to have you here! 🚒',
             ].join('\n');
