@@ -432,9 +432,10 @@ app.whenReady().then(async () => {
       app.dock.setIcon(dockIconPath)
     }
   }
-  const llamaServer = await startLocalInference()
-  startBackend(llamaServer)
+  // Loading the model can take up to 45 seconds, so show the loading screen first.
   createWindow()
+  const llamaServer = await startLocalInference()
+  if (!quitting) startBackend(llamaServer)
 })
 
 app.on('before-quit', () => {
