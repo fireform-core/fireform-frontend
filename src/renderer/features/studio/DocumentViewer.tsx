@@ -248,8 +248,8 @@ export function DocumentViewer({
   return (
     <div className="flex-1 flex flex-col h-full bg-zinc-100 overflow-hidden border-r border-zinc-200 font-sans">
       {/* Document toolbar */}
-      <div className="min-h-[60px] bg-white border-b border-zinc-200 px-4 py-2 flex items-center justify-between gap-4 flex-shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="min-h-[60px] bg-white border-b border-zinc-200 px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 flex-shrink-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1 basis-40">
           <div className="w-9 h-9 rounded-lg bg-zinc-100 flex items-center justify-center flex-shrink-0">
             <FileText className="w-5 h-5 text-zinc-700" />
           </div>
@@ -289,7 +289,7 @@ export function DocumentViewer({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Explicit blank / filled comparison controls */}
           {isFilledAvailable && (
             <div

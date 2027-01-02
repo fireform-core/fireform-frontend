@@ -306,7 +306,7 @@ export function ZipcodeModal({ isOpen, onClose, onFetchWeather }: ZipcodeModalPr
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="p-3 border-t border-zinc-200 bg-zinc-50 flex items-center justify-between">
+        <div className="p-3 border-t border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
           <Button variant="outline" size="sm" onClick={onClose} className="bg-white text-xs">
             {t.weather.cancel}
           </Button>
@@ -314,9 +314,9 @@ export function ZipcodeModal({ isOpen, onClose, onFetchWeather }: ZipcodeModalPr
           {results && results.length > 0 && (
             <Button
               onClick={handleFetchWeather}
-              className="bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs h-8 shadow-xs"
+              className="bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs h-auto min-h-8 whitespace-normal shadow-xs"
             >
-              <CloudSun className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
+              <CloudSun className="w-3.5 h-3.5 mr-1.5 text-amber-300 flex-shrink-0" />
               {t.zipcode.fetchWeatherForCoords}
             </Button>
           )}

@@ -474,7 +474,7 @@ export function Studio() {
       )}
 
       {/* Main 2/3 and 1/3 Split Workspace (Layout from Photo 1) */}
-      <div className="flex-1 flex h-full overflow-hidden">
+      <div className="flex-1 flex flex-col sm:flex-row h-full overflow-hidden">
         {/* Left Pane (2/3 width): Real PDF Document Viewer */}
         <DocumentViewer
           template={activeTemplate}

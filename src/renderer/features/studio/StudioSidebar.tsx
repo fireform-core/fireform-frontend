@@ -133,7 +133,7 @@ export function StudioSidebar({
   ) ?? null
 
   return (
-    <aside className="w-96 flex flex-col h-full min-h-0 bg-white border-l border-zinc-200 select-none overflow-hidden font-sans">
+    <aside className="w-full sm:w-96 flex flex-col h-1/2 sm:h-full min-h-0 bg-white border-l border-zinc-200 select-none overflow-hidden font-sans">
       {/* Top Sidebar Header (Mode Selector - Builder vs Filler) */}
       <div className="h-11 border-b border-zinc-200 px-3 flex items-center justify-between bg-zinc-50/70">
         <div className="flex items-center gap-1 bg-zinc-200/70 p-0.5 rounded-md text-xs w-full">
@@ -541,7 +541,7 @@ export function StudioSidebar({
           </Button>
         ) : (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
+            <div className="relative flex items-center gap-1.5">
               <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -550,7 +550,9 @@ export function StudioSidebar({
                 />
                 <span>{t.studio.includeProfileContext}</span>
               </label>
+              {/* static: centers the tooltip on the row, so a long label can't push it out of the sidebar */}
               <InfoTooltip
+                className="static"
                 text={t.studio.includeProfileContextHelp}
                 label={t.studio.includeProfileContext}
               />

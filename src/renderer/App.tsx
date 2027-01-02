@@ -115,7 +115,7 @@ export function App() {
             <Flame className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <span className="text-sm font-bold tracking-tight text-zinc-900">FireForm</span>
-          <span className="text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
+          <span className="hidden sm:inline text-[11px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-zinc-100">
             v1.1.3
           </span>
         </div>
@@ -130,6 +130,7 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
+                title={navLabel}
                 onClick={() => setActiveTab(item.id)}
                 className={cn(
                   'px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 select-none whitespace-nowrap shrink-0',
@@ -139,7 +140,8 @@ export function App() {
                 )}
               >
                 <Icon className={cn('w-3.5 h-3.5 shrink-0', isActive ? 'text-zinc-950' : 'text-zinc-500')} />
-                {navLabel}
+                {/* Narrow windows only have room for the active label */}
+                <span className={isActive ? 'hidden sm:inline' : 'hidden lg:inline'}>{navLabel}</span>
               </button>
             )
           })}
