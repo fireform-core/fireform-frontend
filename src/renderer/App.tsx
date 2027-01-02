@@ -6,6 +6,10 @@ import {
   Flame,
   Settings2,
   FileChartColumn,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react'
 import { useStore, selectHasUnsavedWork } from './store'
 import { waitForBackend, fetchTemplates, fetchLLMModels } from './lib/api'
@@ -38,6 +42,8 @@ export function App() {
     notification,
     startModelDownload,
     cancelModelDownload,
+    fillJob,
+    dismissFillIndicator,
   } = useStore(s => ({
     activeTab: s.activeTab,
     setActiveTab: s.setActiveTab,
@@ -46,6 +52,8 @@ export function App() {
     notification: s.notification,
     startModelDownload: s.startModelDownload,
     cancelModelDownload: s.cancelModelDownload,
+    fillJob: s.fillJob,
+    dismissFillIndicator: s.dismissFillIndicator,
   }))
 
   const language = useStore(s => s.language)
@@ -148,9 +156,63 @@ export function App() {
         {/* Right spacer to keep center navigation balanced */}
         <div className="hidden xl:block w-24 flex-shrink-0" aria-hidden="true" />
       </header>
+      <div className="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2">
+      {fillJob && !fillJob.indicatorDismissed && (
+        <div
+          className="cursor-pointer rounded-xl border border-zinc-200 bg-white p-3 shadow-xl"
+          role="status"
+          aria-live="polite"
+          onClick={() => {
+            setActiveTab('studio')
+            dismissFillIndicator()
+          }}
+        >
+          <div className="flex items-start gap-2.5">
+            {fillJob.status === 'running' ? (
+              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-zinc-700 motion-reduce:animate-none" />
+            ) : fillJob.status === 'success' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-zinc-900">
+                {fillJob.status === 'running'
+                  ? `Filling ${fillJob.templateName}…`
+                  : fillJob.status === 'success'
+                    ? `${fillJob.templateName} filled`
+                    : `Fill failed for ${fillJob.templateName}`}
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                {fillJob.status === 'running'
+                  ? 'Filling in the background. You can move across tabs.'
+                  : fillJob.status === 'success'
+                    ? 'Open Studio to view the filled document.'
+                    : fillJob.error}
+              </p>
+            </div>
+            {fillJob.status !== 'running' && (
+              <button
+                type="button"
+                aria-label="Dismiss fill status"
+                className="shrink-0 rounded-md p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                onClick={event => {
+                  event.stopPropagation()
+                  dismissFillIndicator()
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          {fillJob.status === 'running' && (
+            <progress className="mt-2 h-1.5 w-full" aria-label="Filling document" />
+          )}
+        </div>
+      )}
       {modelDownload && modelDownload.status !== 'cancelled' && (
         <div
-          className="fixed bottom-4 right-4 z-50 w-80 rounded-xl border border-zinc-200 bg-white p-3 shadow-xl"
+          className="cursor-pointer rounded-xl border border-zinc-200 bg-white p-3 shadow-xl"
           role="status"
           aria-live="polite"
           onClick={() => setActiveTab('settings')}
@@ -207,6 +269,7 @@ export function App() {
           )}
         </div>
       )}
+      </div>
       {notification && (
         <div
           className={cn(

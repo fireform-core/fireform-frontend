@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, selectStudioDraftDirty } from '../store'
+import { useStore, selectStudioDiscardDirty } from '../store'
 
 /**
  * Opening a different template (or a new one) in Studio replaces the unsaved draft.
@@ -13,7 +13,7 @@ export function useStudioDiscardGuard() {
     setActiveTab: s.setActiveTab,
     resetStudioDraft: s.resetStudioDraft,
   }))
-  const isDirty = useStore(selectStudioDraftDirty)
+  const isDirty = useStore(selectStudioDiscardDirty)
   const draftName = useStore(s => s.studioDraft.templateName)
   const [pending, setPending] = useState<{ id: number | null } | null>(null)
 
